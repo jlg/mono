@@ -32,6 +32,15 @@ Store theme, navigation timing, sleep delay, both dashboard resets and the local
 Track desired and applied revisions separately. Show pending changes until the device confirms adoption.
 Never export secrets with ordinary settings.
 
+## Go implementation
+
+- Wire dependencies at startup. Keep HTTP handlers focused on authentication, validation and response encoding.
+- Normalize provider data inside adapters. Define small interfaces where callers need them.
+- Pass `context.Context` through I/O calls. Set deadlines, bound retries and stop background workers on shutdown.
+- Wrap errors with operational context. Keep credentials and calendar details out of logs.
+- Use controlled clocks, storage and provider clients to test cache expiry and calendar boundaries.
+- Exercise HTTP behaviour with `httptest`. Follow the [development checks](development.md#verification).
+
 ## Assumptions
 
 - The host has an accurate clock and internet access for provider updates.

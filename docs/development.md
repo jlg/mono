@@ -39,6 +39,17 @@ The table records project pins until M1 adds build manifests.
 Tested host versions were Python 3.11.18, G++ 11.4, SDL2 2.0.20 and Go 1.27.1.
 The [desktop spike](spikes/freeinkui-desktop-rendering.md) documents a compiler warning and its test-only workaround.
 
+## Verification
+
+Apply these checks as the corresponding [build targets](roadmap.md) become available.
+
+- **Go:** Format changed files with `gofmt`. Run `go test ./...` and `go vet ./...` from the server module.
+  Run `go test -race ./...` on a supported host after concurrency changes.
+- **Firmware:** Run headless tests, exercise both themes in the simulator and cross-compile for the X3.
+  Follow the [device validation plan](implementation-device.md#validation-plan) and check each image below.
+- **Protocol:** Test clients and server with shared examples covering missing data, unknown fields and malformed responses.
+- **Helpers:** Document inputs and usage here. Return a nonzero exit code on failure.
+
 ## Firmware size check
 
 Run after each cross-build. Pass the final application image and the intended binary partition table.

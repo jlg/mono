@@ -2,75 +2,45 @@
 
 ## Design principles
 
-- Make the next appointment and today's weather easy to read at a glance.
-- Keep physical controls consistent. Label only changing actions, directly above their buttons.
-- Use icons when they improve readability. Avoid navigation hints for fixed controls.
-- Minimize button presses, display refreshes, memory use and network traffic.
-- Preserve the current screen during sleep. Keep cached information useful offline.
-- **Keep the device on the local network.** Only the server contacts internet providers.
-- Keep provider credentials and provider-specific logic on the server.
-- Keep music independent of the assistant server. Use simple protocols and replaceable services.
+- Make information readable at a glance. Keep controls consistent and minimize redraws.
+- Keep cached screens useful offline. Music control must work without the assistant server.
+- **Keep the device on the local network.** Only the server contacts providers and holds their credentials.
 
-## Working agreements
+## Workflow
 
-- **Create a new branch before starting each milestone or feature.** Never implement either directly on `main`.
-- Give each branch a descriptive name, such as `milestone/m1-builds` or `feature/hourly-forecast`.
-- **Agents may commit each complete change to the working branch without asking once relevant checks pass.**
-- Review the staged diff. Keep each commit focused, exclude unrelated edits and describe the change clearly.
-- Read the [product design](docs/design.md) before changing behaviour.
-- Follow the [server](docs/implementation-server.md) and [device](docs/implementation-device.md) specifications.
-- Preserve key decisions. Record proposals, assumptions and open questions separately.
-- Keep both themes functionally identical. Keep presentation out of the server protocol.
-- Document behaviour changes alongside the affected specification. Keep examples consistent across documents.
+- **Create a new, descriptively named branch for each milestone or feature.** Never implement directly on `main`.
+- **Agents may commit each complete change without asking once relevant checks pass on the working branch.**
+- Review the staged diff. Keep commits focused and exclude unrelated changes.
+- Treat accepted [ADRs](docs/adrs/) as authoritative. Read the [design](docs/design.md) and relevant specification before changing behaviour.
+- Update the affected specification and examples together. Separate assumptions, suggestions and open questions from decisions.
 - Use plain English. Keep prose sentences under 20 words.
-- Never commit real credentials or include them in logs, examples or configuration exports.
+- Never commit credentials or expose secrets in logs, examples or exports. Keep private calendar details out of logs.
 
-## Shared engineering practices
+## Engineering and verification
 
-- Give each module one clear responsibility. Keep business rules independent of I/O and platform details.
-- Prefer simple functions and concrete types. Introduce abstractions where dependencies vary or tests need control.
-- Add tests for changed behaviour. Reproduce bugs with regression tests before fixing them.
-- Test both clients and server against shared protocol examples. Cover missing data, unknown fields and malformed responses.
-- Use synthetic data by default. Keep live integration tests separate and opt-in.
-- Add small helpers under `tools/` when they simplify repeated work or prevent mistakes.
-- Document helper inputs and usage in [development setup](docs/development.md). Return a nonzero exit code on failure.
-- Run relevant checks before handing off changes. Report failures and skipped checks.
+- Choose the simplest design that meets current needs. Avoid speculative abstractions, unnecessary dependencies and premature optimization.
+- Separate business rules from I/O. Use small interfaces where dependencies vary or tests need control.
+- Test changed behaviour. Reproduce bugs with regression tests before fixing them.
+- Use synthetic data by default. Keep live tests opt-in. Test clients and server against shared protocol examples.
+- Add documented helpers under `tools/` when they simplify repeated work or prevent mistakes.
+- Run relevant [development checks](docs/development.md#verification). Report failures and skipped checks. Distinguish simulations from hardware measurements.
 
-## Go server — monod
+### [Go server](docs/implementation-server.md#go-implementation)
 
-- Wire dependencies at startup. Keep HTTP handlers focused on authentication, validation and response encoding.
-- Keep provider formats inside adapters. Pass normalized data to application logic and API handlers.
-- Define small interfaces where callers need them. Inject clocks, storage and provider clients for deterministic tests.
-- Pass `context.Context` through I/O calls. Set deadlines and bound retries and response sizes.
-- Give background workers explicit shutdown paths. Preserve the last successful data when a provider fails.
-- Wrap errors with context. Exclude credentials and private calendar details from logs.
-- Use table-driven tests for calendar and cache rules. Use `httptest` for HTTP behaviour.
-- Format changed Go files with `gofmt`. Run `go test ./...` and `go vet ./...` from the server module.
-- Run `go test -race ./...` on a supported host when changing concurrent code.
+- Isolate provider formats, propagate errors with context and make time and external services controllable in tests.
 
-## Device firmware — C++ and PlatformIO
+### [Device firmware](docs/implementation-device.md#desktop-simulator)
 
-- Share C++17 application logic and FreeInkUI rendering across desktop and device builds.
-- Keep Arduino, FreeInk hardware drivers and SDL2 inside their respective platform adapters.
-- Separate input handling, state transitions and rendering. Keep network calls and filesystem access outside drawing code.
-- Use explicit ownership and bounded buffers. Reuse storage and avoid repeated heap allocation during redraws.
-- Preserve the framebuffer during transfers. Keep input responsive during slow display updates and network requests.
-- Use simulated time and input for headless tests. Cover navigation boundaries, sleep, wake and interrupted synchronization.
-- Exercise both themes in the desktop simulator. Cross-compile firmware changes for the X3.
-- Run the [firmware size check](docs/development.md#firmware-size-check) after each cross-build.
-- Verify peak memory, power use and display timing on hardware. Label estimates and simulated results clearly.
+- Share application logic and rendering with the simulator. Bound memory use and keep input responsive during refreshes.
 
 ## Spikes
 
-- Document every spike in a separate, descriptively named Markdown file under `docs/spikes/`.
-- Include the question, test environment, verification steps, results and remaining uncertainties.
-- Record failed and partial results, including any workarounds.
-- Link the report from the [spike index](docs/spikes/README.md). Update its status and hardware requirements.
+- Give every spike a separate, descriptive Markdown file under `docs/spikes/`.
+- Record the question, environment, verification steps, results, uncertainties and workarounds. Include failures and partial results.
+- Update the [spike index](docs/spikes/README.md) with the report link, status and hardware requirements.
 
 ## Architecture decision records
 
-- Record every new key design decision in a separate architecture decision record (ADR) under `docs/adrs/`.
-- Number files sequentially, starting with `0001-short-title.md`.
-- Include a title, date, status, context, decision and consequences.
-- **Keep ADRs append-only.** Never edit, rename or delete an existing ADR.
-- When a decision changes, add a new ADR linking to the record it supersedes.
+- Record each key design decision in a new, sequentially numbered ADR under `docs/adrs/`. Start with `0001-short-title.md`.
+- Include title, date, status, context, decision and consequences.
+- **Keep ADRs append-only.** Never edit, rename or delete existing records. Link each replacement to the record it supersedes.

@@ -25,7 +25,9 @@ Keep actions bound to visible content. Never play a different album during a red
 
 Use the side inputs for Up and Down. Align changing actions with the four lower press positions.
 Leave unused positions blank and inactive. Hide fixed navigation hints.
-Render Swiss and Retro from the same data. Map shared weather conditions to theme-specific icons.
+Swiss and Retro must offer identical actions and behaviour. Map shared weather conditions to theme-specific icons.
+Keep input handling, state transitions and rendering separate. Drawing code must never access the network or filesystem.
+Keep input responsive during network requests and display transfers. Preserve the framebuffer until each transfer finishes.
 
 ### Power and offline behaviour
 
@@ -80,10 +82,11 @@ Follow the [development setup and image checks](development.md).
 
 Share navigation, themes, rendering and protocol logic across targets.
 Isolate display, input, storage, network, clock and power behind small interfaces.
-Keep Arduino and SDL2 out of shared code.
+Keep Arduino, FreeInk hardware drivers and SDL2 inside platform adapters.
 
 One packed 528 × 792 frame needs **52,272 bytes**. Two need 104,544 bytes.
 Prefer drawing directly into the driver's buffer. Account for the panel's landscape orientation.
+Make buffer ownership explicit. Reuse bounded storage across redraws.
 Expand pixels for SDL2 only on the desktop.
 
 ## Suggestions
@@ -97,14 +100,15 @@ Expand pixels for SDL2 only on the desktop.
 
 ## Validation plan
 
-1. **Desktop:** Extend the sample layouts to cover icons, accented characters and long titles.
-2. **Firmware:** Compare each complete image with its target slot. Measure runtime heap on the X3.
-3. **Interaction:** Simulate slow refreshes, chained presses, sleep and wake. Test settings sync and direct MPD access during server outages.
+1. **Headless:** Simulate time and input. Test navigation timeout boundaries, chained presses, sleep, wake and interrupted synchronization.
+2. **Desktop:** Check both themes with icons, accented characters and long titles. Simulate slow refreshes and server outages.
+3. **Firmware:** Follow the [build checks](development.md#verification). Test direct MPD playback while the server is offline.
+4. **Hardware:** Measure peak memory, power use and display timing on the X3. Record results in the [spike index](spikes/README.md).
 
 ## TBD
 
 - Confirm FreeInkUI supports both themes within the ESP32-C3 memory budget.
 - Verify the actual X3 controller, firmware recovery, wake latency and standby current on hardware.
-- Measure peak RAM during HTTPS and artwork decoding. Check redraw speed and ghosting with both themes.
+- Check peak RAM during HTTPS and artwork decoding. Inspect both themes for ghosting.
 - Confirm button alignment, access to Settings and long-press timing on real hardware.
-- Test rapid navigation, failed syncs, interrupted queue replacement and offline music control.
+- Test interrupted queue replacement.
