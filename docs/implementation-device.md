@@ -60,11 +60,10 @@ Returning to Today never changes playback.
   Its [driver references](https://github.com/Free-Ink/freeink-sdk/blob/main/docs/display-driver-references.md) cover both X3 controllers, UC8253 and UC8279d.
 - [FreeInkUI](https://github.com/Free-Ink/freeink-sdk/blob/main/docs/freeink-ui.md) documents a portable C++17 renderer with bitmap fonts and one-bit output.
 
-**Tested locally:** A headless C test read back all 418,176 SDL2 pixels exactly.
-Seven synthetic events arrived in order. This tested the runtime only.
-
-**Unverified:** The workstation lacked PlatformIO, G++ and SDL2 headers. Network restrictions blocked downloads.
-Neither FreeInk build was tested.
+**Verified:** Both desktop builds rendered identical samples. The same renderer cross-compiled for ESP32-C3 with both X3 display drivers.
+See the [spike results](spikes/README.md) for test methods, previews, memory figures and the compiler warning workaround.
+Physical X3 behaviour remains unverified.
+The [combined build](spikes/memory-budget.md) exceeded the sample app slot. Verify the actual flash layout before flashing.
 
 ## Suggestions
 
@@ -96,8 +95,8 @@ Expand pixels for SDL2 only on the desktop.
 
 ## Validation plan
 
-1. **Desktop:** Install build dependencies and pin a FreeInk revision. Render both themes with custom fonts and export portrait PNGs.
-2. **Firmware:** Cross-compile the same renderer with X3 display and input drivers. Check both controller paths, flash and static RAM.
+1. **Desktop:** Extend the sample layouts to cover icons, accented characters and long titles.
+2. **Firmware:** Compare each complete image with its target slot. Measure runtime heap on the X3.
 3. **Interaction:** Simulate slow refreshes, chained presses, sleep and wake. Test settings sync and direct MPD access during server outages.
 
 ## TBD

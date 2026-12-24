@@ -1,0 +1,32 @@
+# mono — Spike index
+
+## Before ordering · 24 December 2026
+
+**No X3 required for spikes 01–10.** Partial results cover only the checks described in each report.
+Prioritize memory and input responsiveness. Music library scale can wait.
+
+| Spike | Status | Evidence or dependency |
+|---|---|---|
+| 01 [SDL2 framebuffer and events](sdl2-framebuffer-and-events.md) | Passed | Exact pixel readback and event order |
+| 02 [FreeInkUI desktop rendering](freeinkui-desktop-rendering.md) | Passed with workaround | Matching builds after relaxing a compiler warning |
+| 03 [ESP32-C3 cross-build](esp32-c3-cross-build-and-x3-drivers.md) | Passed on host | Both X3 drivers linked |
+| 04 MPD integration | Deferred | Live checks need moOde. A future `monod` adapter could handle indexing and artwork. |
+| 05 [Memory budget](memory-budget.md) | Sample slot too small | 159.4 KiB estimated before runtime costs. Verify the partition layout. |
+| 06 [Local settings and trust](local-settings-and-trust.md) | Partial | HTTPS, ETags, key rotation and clock checks |
+| 07 [Navigation during refresh](navigation-under-refresh.md) | Partial | Synthetic SDL2 events across four simulated delays |
+| 08 [Calendar and local time](calendar-local-time.md) | Partial | Lisbon clock changes verified. Live sync needs Google authorization. |
+| 09 [Packed album artwork](packed-album-art.md) | Partial | Synthetic thumbnails and cover rendered correctly |
+| 10 [Font coverage](font-coverage.md) | Partial | Portuguese text and clock font limits checked |
+
+## After delivery · Physical X3 required
+
+**All pending.** Start with recovery. Keep direct MPD control as the baseline.
+
+| Spike | Hardware checks |
+|---|---|
+| 11 Firmware recovery | Identify the controller and partition layout. Verify backup and recovery before testing firmware. |
+| 12 Display and input | Measure refresh latency, ghosting, missed presses, label alignment and readability. |
+| 13 Power management | Verify timed wake, Power wake, retained screens, standby current and Wi-Fi reconnect time. |
+| 14 Runtime memory | Measure minimum free heap, largest contiguous block and task stack margins under realistic loads. |
+
+Test cached settings and direct playback during an assistant server outage.

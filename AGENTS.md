@@ -20,3 +20,11 @@
 - Document behaviour changes alongside the affected specification. Keep examples consistent across documents.
 - Use plain English. Keep prose sentences under 20 words.
 - Never commit real credentials or include them in logs, examples or configuration exports.
+
+## Architecture decision records
+
+- Record every new key design decision in a separate architecture decision record (ADR) under `docs/adrs/`.
+- Number files sequentially, starting with `0001-short-title.md`.
+- Include a title, date, status, context, decision and consequences.
+- **Keep ADRs append-only.** Never edit, rename or delete an existing ADR.
+- When a decision changes, add a new ADR linking to the record it supersedes.
