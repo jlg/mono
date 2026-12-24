@@ -21,6 +21,13 @@
 - Use plain English. Keep prose sentences under 20 words.
 - Never commit real credentials or include them in logs, examples or configuration exports.
 
+## Spikes
+
+- Document every spike in a separate, descriptively named Markdown file under `docs/spikes/`.
+- Include the question, test environment, verification steps, results and remaining uncertainties.
+- Record failed and partial results, including any workarounds.
+- Link the report from the [spike index](docs/spikes/README.md). Update its status and hardware requirements.
+
 ## Architecture decision records
 
 - Record every new key design decision in a separate architecture decision record (ADR) under `docs/adrs/`.
