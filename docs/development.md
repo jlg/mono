@@ -1,0 +1,55 @@
+# mono — Development setup
+
+**Current scope:** Setup and firmware size checks. The [roadmap](roadmap.md) tracks application builds.
+
+## Linux Mint 21.3
+
+Run from the repository root. Reuse an existing Python 3.11 virtual environment if available.
+For a new environment, install Python 3.11 with venv support first.
+
+```sh
+sudo apt install build-essential pkg-config libsdl2-dev git
+test -x .venv/bin/python || python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m pip check
+.venv/bin/pio --version
+g++ -dumpfullversion
+pkg-config --modversion sdl2
+go version
+```
+
+Install Go separately for server work. Set `SDL_VIDEODRIVER=dummy` for headless rendering tests.
+Allow several gigabytes for PlatformIO downloads. The temporary combined build cache reached 7.1 GB.
+
+## Dependency pins
+
+Use these exact versions when creating build environments. The CLI pin lives in [requirements-dev.txt](../requirements-dev.txt).
+The table records project pins until M1 adds build manifests.
+
+| Dependency | Pin |
+|---|---|
+| PlatformIO Core | 6.2.0 |
+| PlatformIO native | `native@1.2.1` |
+| PioArduino ESP32 platform | [55.03.37 archive](https://github.com/pioarduino/platform-espressif32/releases/download/55.03.37/platform-espressif32.zip) |
+| Arduino ESP32 / RISC-V GCC | 3.3.7 / 14.2.0+20251107, supplied by the platform |
+| [FreeInk SDK and UI](https://github.com/Free-Ink/freeink-sdk/tree/4aee76c9d865acfadceb27cd3d44c725b46d9f57) | `4aee76c9d865acfadceb27cd3d44c725b46d9f57` |
+| SdFat | `greiman/SdFat@2.3.1` |
+| ArduinoJson | `bblanchon/ArduinoJson@7.4.2` |
+
+Tested host versions were Python 3.11.18, G++ 11.4, SDL2 2.0.20 and Go 1.27.1.
+The [desktop spike](spikes/freeinkui-desktop-rendering.md) documents a compiler warning and its test-only workaround.
+
+## Firmware size check
+
+Run after each cross-build. Pass the final application image and the intended binary partition table.
+
+```sh
+python3 tools/check_firmware_size.py firmware.bin partitions.bin
+```
+
+The check compares file length against every application slot. Use repeated `--slot` options to select specific labels.
+Exit codes are 0 for fit, 1 for overflow and 2 for input errors.
+Keep the size check separate from runtime RAM measurements.
+
+**A successful check covers size only.** Confirm the device layout and recovery procedure before flashing.
+The [combined spike](spikes/memory-budget.md) exceeded the sample slot despite a successful build.
