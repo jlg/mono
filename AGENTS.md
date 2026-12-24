@@ -1,0 +1,22 @@
+# mono
+
+## Design principles
+
+- Make the next appointment and today's weather easy to read at a glance.
+- Keep physical controls consistent. Label only changing actions, directly above their buttons.
+- Use icons when they improve readability. Avoid navigation hints for fixed controls.
+- Minimize button presses, display refreshes, memory use and network traffic.
+- Preserve the current screen during sleep. Keep cached information useful offline.
+- **Keep the device on the local network.** Only the server contacts internet providers.
+- Keep provider credentials and provider-specific logic on the server.
+- Keep music independent of the assistant server. Use simple protocols and replaceable services.
+
+## Working agreements
+
+- Read the [product design](docs/design.md) before changing behaviour.
+- Follow the [server](docs/implementation-server.md) and [device](docs/implementation-device.md) specifications.
+- Preserve key decisions. Record proposals, assumptions and open questions separately.
+- Keep both themes functionally identical. Keep presentation out of the server protocol.
+- Document behaviour changes alongside the affected specification. Keep examples consistent across documents.
+- Use plain English. Keep prose sentences under 20 words.
+- Never commit real credentials or include them in logs, examples or configuration exports.

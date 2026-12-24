@@ -1,0 +1,90 @@
+# mono — Server
+
+## Design principles
+
+**Only the server contacts internet providers.** Keep secrets here and responses small.
+Serve cached data quickly. Keep the [device](implementation-device.md) independent of provider formats.
+Follow the [product design](design.md).
+
+## Key decisions
+
+- Run the Go service `monod` on a Raspberry Pi or local workstation.
+- Manage location, timezone, Google calendars and provider credentials on the server.
+- Normalize calendar, weather and time data. Leave rendering and icon selection to the handheld.
+- Keep moOde outside this service. The handheld connects directly through MPD.
+- Use one reusable, revocable local API key per device. Keep provider keys and OAuth tokens off the device.
+
+### Data and failure handling
+
+| Source | Server responsibility |
+|---|---|
+| Google Calendar | Expand recurrences, exclude cancelled and declined events, and resolve local dates and overlaps. |
+| Weather | Supply daily conditions, highs, lows, rain probability, sunrise, sunset and hourly forecasts. |
+| Clock | Supply local time, timezone and daylight-saving transitions without requiring public time services on the device. |
+
+Refresh each provider independently. Keep the last successful result and its timestamp.
+Distinguish empty, unavailable and stale data. A failed calendar request must never imply a free day.
+
+### Settings
+
+**The server is the sole editor.** Support configuration uploads without reflashing the handheld.
+Store theme, navigation timing, sleep delay, both dashboard resets and the local MPD address per device.
+Track desired and applied revisions separately. Show pending changes until the device confirms adoption.
+Never export secrets with ordinary settings.
+
+## Assumptions
+
+- The host has an accurate clock and internet access for provider updates.
+- The owner can authorize read-only Google Calendar access from a browser.
+
+## Suggestions
+
+### Local protocol
+
+Use versioned HTTPS and compact JSON. Authenticate with `Authorization: Bearer <local-key>`.
+Keep the API on the LAN. Identify the device from its credential.
+These paths are proposed under `/api/v1`.
+
+| Request | Purpose |
+|---|---|
+| GET /capabilities | Discover supported modules and protocol version |
+| GET /dashboard | Fetch current and next events, daily weather, time and data freshness together |
+| GET /calendar/today | Fetch today's agenda and event boundaries |
+| GET /weather/hourly | Fetch hourly forecasts using shared condition names |
+| GET /device/config | Fetch resolved device settings |
+| POST /device/config/ack | Report the successfully applied revision |
+
+Example hourly entry for Lisbon, using Celsius and percentage rain probability.
+
+```json
+{"time":"2026-12-24T14:00:00+00:00","condition":"clear","temp":18,"rain":10}
+```
+
+Add optional fields without breaking older clients. Reserve major versions for incompatible changes.
+Bound response sizes and paginate long lists. Avoid sending descriptions, guest lists or raw provider responses.
+
+Return `ETag: "12"` with configuration revision 12. The device later sends `If-None-Match: "12"`.
+Return HTTP 304 without a body when unchanged. Otherwise return the new settings and ETag together.
+
+### Pairing and key rotation
+
+1. Provision server trust during Wi-Fi setup. Discover the server through local mDNS or a configured LAN address.
+2. Display a short-lived code on the X3. Require approval through an authenticated local admin page.
+3. Bind approval to a private pairing session. Rate-limit attempts and expire the code after five minutes.
+4. Deliver the device key over verified HTTPS. Keep keys out of URLs and logs.
+
+For routine rotation, keep the old key active until the replacement authenticates successfully.
+Persist pending rotation across restarts. Allow delivery during normal sync, independently of settings downloads.
+For loss or compromise, revoke all device keys immediately. Require fresh pairing.
+
+### Operations
+
+Use Open-Meteo initially. Refresh weather hourly and calendars every 15 minutes.
+Consider SQLite and a systemd service.
+Use the [desktop simulator](implementation-device.md#desktop-simulator) to test the same local API as the handheld.
+Test partial outages, expired credentials, interrupted rotation, configuration rollback and older clients.
+
+## TBD
+
+- Finalize certificate provisioning, admin authentication and recovery after server replacement.
+- Confirm response limits, provider quotas and deployment targets.
