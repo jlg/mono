@@ -33,6 +33,7 @@ Keep input responsive during network requests and display transfers. Preserve th
 
 Retain the screen, selection and last input time across sleep.
 Schedule dashboard resets independently of background data updates.
+Follow the [v1 response limits and cache rules](../protocol/v1/README.md).
 Use cached appointments for local transitions. Mark stale information after failed refreshes.
 
 **Sleeping on Now Playing keeps the last song and moon icon.**

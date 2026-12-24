@@ -1,0 +1,459 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(Z|[+-]\\d\\d:\\d\\d)$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 96
+    },
+    "appointment": {
+      "type": "object",
+      "required": [
+        "title",
+        "start",
+        "end"
+      ],
+      "properties": {
+        "title": {
+          "$ref": "#/$defs/title"
+        },
+        "start": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "end": {
+          "$ref": "#/$defs/timestamp"
+        }
+      }
+    },
+    "condition": {
+      "enum": [
+        "clear",
+        "partly_cloudy",
+        "cloudy",
+        "fog",
+        "rain",
+        "snow",
+        "storm",
+        "unknown"
+      ]
+    },
+    "hour": {
+      "type": "object",
+      "required": [
+        "time",
+        "temp",
+        "condition",
+        "rain"
+      ],
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "temp": {
+          "type": "integer",
+          "minimum": -100,
+          "maximum": 100
+        },
+        "condition": {
+          "$ref": "#/$defs/condition"
+        },
+        "rain": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      }
+    },
+    "clock": {
+      "type": "object",
+      "required": [
+        "now",
+        "zone",
+        "nextTransition"
+      ],
+      "properties": {
+        "now": {
+          "$ref": "#/$defs/timestamp"
+        },
+        "zone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "nextTransition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/timestamp"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "dashboard": {
+      "type": "object",
+      "required": [
+        "clock",
+        "calendar",
+        "weather"
+      ],
+      "properties": {
+        "clock": {
+          "$ref": "#/$defs/clock"
+        },
+        "calendar": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "status"
+              ],
+              "properties": {
+                "status": {
+                  "const": "unavailable"
+                },
+                "updatedAt": false,
+                "current": false,
+                "next": false
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "status",
+                "updatedAt",
+                "current",
+                "next"
+              ],
+              "properties": {
+                "status": {
+                  "enum": [
+                    "fresh",
+                    "stale"
+                  ]
+                },
+                "updatedAt": {
+                  "$ref": "#/$defs/timestamp"
+                },
+                "current": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/appointment"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "next": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/appointment"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "weather": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "status"
+              ],
+              "properties": {
+                "status": {
+                  "const": "unavailable"
+                },
+                "updatedAt": false,
+                "low": false,
+                "high": false,
+                "sunrise": false,
+                "sunset": false,
+                "condition": false,
+                "rain": false
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "status",
+                "updatedAt",
+                "low",
+                "high",
+                "sunrise",
+                "sunset",
+                "condition",
+                "rain"
+              ],
+              "properties": {
+                "status": {
+                  "enum": [
+                    "fresh",
+                    "stale"
+                  ]
+                },
+                "updatedAt": {
+                  "$ref": "#/$defs/timestamp"
+                },
+                "low": {
+                  "type": "integer",
+                  "minimum": -100,
+                  "maximum": 100
+                },
+                "high": {
+                  "type": "integer",
+                  "minimum": -100,
+                  "maximum": 100
+                },
+                "sunrise": {
+                  "$ref": "#/$defs/timestamp"
+                },
+                "sunset": {
+                  "$ref": "#/$defs/timestamp"
+                },
+                "condition": {
+                  "$ref": "#/$defs/condition"
+                },
+                "rain": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "agenda": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "const": "unavailable"
+            },
+            "updatedAt": false,
+            "date": false,
+            "allDay": false,
+            "events": false,
+            "nextCursor": false
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "status",
+            "updatedAt",
+            "date",
+            "allDay",
+            "events"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "fresh",
+                "stale"
+              ]
+            },
+            "updatedAt": {
+              "$ref": "#/$defs/timestamp"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "allDay": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/title"
+              },
+              "maxItems": 8
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/appointment"
+              },
+              "maxItems": 8
+            },
+            "nextCursor": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        }
+      ]
+    },
+    "hourly": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "const": "unavailable"
+            },
+            "updatedAt": false,
+            "hours": false,
+            "nextCursor": false
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "status",
+            "updatedAt",
+            "hours"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "fresh",
+                "stale"
+              ]
+            },
+            "updatedAt": {
+              "$ref": "#/$defs/timestamp"
+            },
+            "hours": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/hour"
+              },
+              "maxItems": 12
+            },
+            "nextCursor": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        }
+      ]
+    },
+    "settings": {
+      "type": "object",
+      "required": [
+        "revision",
+        "theme",
+        "navigationMs",
+        "sleepSeconds",
+        "resetSeconds",
+        "resetLocal",
+        "mpd"
+      ],
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "theme": {
+          "enum": [
+            "swiss",
+            "retro"
+          ]
+        },
+        "navigationMs": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60000
+        },
+        "sleepSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "resetSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 86400
+        },
+        "resetLocal": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "mpd": {
+          "type": "object",
+          "required": [
+            "host",
+            "port"
+          ],
+          "properties": {
+            "host": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253
+            },
+            "port": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 65535
+            }
+          }
+        }
+      }
+    },
+    "ack": {
+      "type": "object",
+      "required": [
+        "revision"
+      ],
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "enum": [
+            "bad_request",
+            "unauthorized",
+            "expired_cursor",
+            "unknown_revision",
+            "unavailable"
+          ]
+        }
+      }
+    },
+    "auth": {
+      "type": "object",
+      "required": [
+        "authorization"
+      ],
+      "properties": {
+        "authorization": {
+          "type": "string",
+          "pattern": "^Bearer [A-Za-z0-9._~+/-]{1,128}={0,2}$"
+        }
+      }
+    }
+  },
+  "$comment": "Select the endpoint definition with #/$defs/<name> before validating a body."
+}

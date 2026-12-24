@@ -1,0 +1,12 @@
+{
+  "revision": 7,
+  "theme": "swiss",
+  "navigationMs": 1000,
+  "sleepSeconds": 600,
+  "resetSeconds": 3600,
+  "resetLocal": "24:00",
+  "mpd": {
+    "host": "moode.local",
+    "port": 6600
+  }
+}

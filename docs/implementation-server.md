@@ -53,29 +53,10 @@ Keep the API on the LAN. Identify the device from its credential.
 Follow [ADR 0004](adrs/0004-local-protocol.md) and [ADR 0005](adrs/0005-server-settings.md).
 Return an ETag with device settings. Reply with HTTP 304 when the supplied `If-None-Match` value matches.
 
+Use the [v1 messages and limits](../protocol/v1/README.md) for endpoints, authentication, settings acknowledgements and errors.
+Test independent provider failures with the shared synthetic examples.
+
 ## Suggestions
-
-### Endpoints
-
-These paths are proposed under `/api/v1`.
-
-| Request | Purpose |
-|---|---|
-| GET /capabilities | Discover supported modules and protocol version |
-| GET /dashboard | Fetch current and next events, daily weather, time and data freshness together |
-| GET /calendar/today | Fetch today's agenda and event boundaries |
-| GET /weather/hourly | Fetch hourly forecasts using shared condition names |
-| GET /device/config | Fetch resolved device settings |
-| POST /device/config/ack | Report the successfully applied revision |
-
-Example hourly entry for Lisbon, using Celsius and percentage rain probability.
-
-```json
-{"time":"2026-12-24T14:00:00+00:00","condition":"clear","temp":18,"rain":10}
-```
-
-Add optional fields without breaking older clients. Reserve major versions for incompatible changes.
-Bound response sizes and paginate long lists. Avoid sending descriptions, guest lists or raw provider responses.
 
 ### Pairing and key rotation
 
@@ -98,4 +79,4 @@ Test partial outages, expired credentials, interrupted rotation, configuration r
 ## TBD
 
 - Finalize certificate provisioning, admin authentication and recovery after server replacement.
-- Confirm response limits, provider quotas and deployment targets.
+- Verify response budgets on hardware. Confirm provider quotas and deployment targets.

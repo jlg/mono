@@ -1,13 +1,11 @@
 # mono — Roadmap
 
 **Goal:** Validate the handheld experience on a workstation before testing physical hardware.
-The [spikes](spikes/README.md) established feasibility. Product implementation has yet to start.
+The [spikes](spikes/README.md) established feasibility. The [v1 contract](../protocol/v1/README.md) includes schemas, examples and initial response limits.
 
 ## Before hardware arrives
 
-**Next: define the local protocol.** Write schemas and synthetic examples under `protocol/v1/`.
-Cover dashboard, agenda, weather, settings, authentication and errors.
-Include empty, stale and unavailable data. Agree on response limits before building clients.
+**Next: M1 builds.** Set up the three PlatformIO environments and check the X3 image against the test layout.
 
 | Milestone | Done when |
 |---|---|
@@ -42,3 +40,4 @@ Record results under [spikes 11–14](spikes/README.md). Revisit memory and batt
 - [0004 · Versioned local protocol](adrs/0004-local-protocol.md)
 - [0005 · Server-managed settings](adrs/0005-server-settings.md)
 - [0006 · Direct MPD playback](adrs/0006-direct-mpd.md)
+- [0007 · Bounded local API messages](adrs/0007-local-api-messages.md)

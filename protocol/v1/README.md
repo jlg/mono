@@ -1,0 +1,99 @@
+# mono local API v1
+
+Use HTTPS on the LAN under `/api/v1`. Every request requires a device key.
+Send UTF-8 JSON with `Content-Type: application/json` when a body exists.
+Use the named [JSON Schema](schema.json) definition for each message, such as `#/$defs/dashboard`.
+Enable date and date-time format checks. Ignore unknown optional fields, including nested fields.
+Change the major version for incompatible changes.
+
+## Messages and limits
+
+| Request | Success | Definition and example | Maximum body bytes |
+|---|---|---|---:|
+| GET /dashboard | 200 | [dashboard](examples/dashboard.json) | 2048 |
+| GET /calendar/today | 200 | [agenda](examples/agenda.json) | 4096 |
+| GET /weather/hourly | 200 | [hourly](examples/hourly.json) | 2048 |
+| GET /device/config | 200 or 304 | [settings](examples/settings.json) | 1024 or 0 |
+| POST /device/config/ack | 204 | [ack](examples/ack.json) request | 128 request, 0 response |
+| Any failure | See below | [error](examples/error.unauthorized.json) | 256 |
+
+These initial budgets cover the complete uncompressed body, including optional fields and whitespace.
+Examples use indentation for reading. Minify them for transmission.
+Bound reads even without Content-Length. Reject oversized or malformed responses and retain the last usable cache.
+Decode pages incrementally. Verify memory use during [hardware testing](../../docs/spikes/memory-budget.md).
+
+## Authentication and settings
+
+The [auth](examples/auth.json) definition models the normalized authorization header with a synthetic value.
+Use a single Bearer header. Identify the device from its key before processing conditional requests.
+Keep keys out of URLs, logs and settings. Never follow redirects to external services.
+
+```http
+GET /api/v1/device/config HTTP/1.1
+Host: mono.local
+Authorization: Bearer synthetic-example
+If-None-Match: "7"
+```
+
+Return the desired settings with a strong ETag containing the quoted revision.
+A matching tag returns 304 with the same ETag and no body.
+Only send a tag for a saved, usable configuration.
+Sync after pairing, on cold startup and on manual refresh. Keep settings across ordinary wakes and morning resets.
+
+Validate the complete revision before saving settings and ETag together.
+Check that MPD resolves locally and restrict connections to LAN destinations.
+Measure inactivity from the last input. Use local calendar time for `resetLocal`.
+Keep the previous configuration on failure.
+After persistence and successful application, POST the applied revision. Retry lost acknowledgements on the next sync, including after 304.
+Accept duplicate acknowledgements. Never let a delayed acknowledgement regress the applied revision or clear a newer pending change.
+Assign increasing per-device revisions, including for rollbacks.
+
+## Time and data
+
+Use RFC 3339 timestamps with whole seconds and explicit offsets.
+Supply the IANA zone and local time in `clock`.
+Give the next offset change at its instant with the new offset. Use null when none exists.
+Compare instants across offset changes. The [hourly example](examples/hourly.json) shows two distinct Lisbon hours.
+Schedule morning resets by local date. The [calendar spike](../../docs/spikes/calendar-local-time.md) found 23-hour and 25-hour intervals.
+
+Return HTTP 200 for individual provider outages. Treat calendar and weather independently.
+
+- `fresh` means a successful, unexpired result. `updatedAt` records the last successful refresh.
+- `stale` preserves that timestamp and usable data after expiry or refresh failure. Mark cached information visibly.
+- `unavailable` means no usable result for the requested period. Omit timestamps and payload fields for that source.
+  Preserve usable device data as stale. Never infer a free day from a [failure](examples/dashboard.partial.json).
+
+Include timed events intersecting the local day. Keep original boundaries, with inclusive starts and exclusive ends.
+Sort by start, then end, then title. Select the first active appointment as `current`.
+Select the first future start today as `next`. Use null for absent appointments.
+Two nulls mean no remaining timed appointments. An [empty agenda](examples/agenda.empty.json) has two empty lists.
+Keep all-day titles separate. Cap titles at 96 Unicode code points. Omit descriptions, guests and provider identifiers.
+
+Use whole degrees Celsius and integer rain percentages. Map unsupported conditions to `unknown`.
+Daily weather covers the dashboard's local date. Sort hourly forecasts by instant.
+
+## Pagination
+
+Start without a cursor. Send `?cursor=page_2` for the [example continuation](examples/agenda.stale.json).
+Keep cursors opaque and scoped to the device, endpoint and snapshot.
+Send up to eight all-day titles and eight timed events per agenda page, or twelve hourly entries.
+Stop earlier to respect byte limits. Each continuation must advance through the same ordered snapshot.
+Omit `nextCursor` on the last page. Restart after expiry and discard incomplete pages from the previous snapshot.
+
+## Errors
+
+| HTTP status | Error code | Action |
+|---|---|---|
+| 400 | bad_request | Correct the request |
+| 401 | unauthorized | Check the device key. Missing, invalid and revoked keys receive the same response |
+| 409 | unknown_revision | Fetch settings again during the next sync |
+| 410 | expired_cursor | Restart pagination |
+| 503 | unavailable | Keep cached data and retry later |
+
+Include `WWW-Authenticate: Bearer` on 401. Never return private details in errors.
+
+## Open questions
+
+Trust bootstrap, first-boot time, pairing and key rotation remain open.
+The [trust spike](../../docs/spikes/local-settings-and-trust.md) used preconfigured trust.
+Capability discovery remains optional. Music control goes directly to MPD.

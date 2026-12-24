@@ -1,2 +1,6 @@
 # PlatformIO CLI used in the desktop and ESP32-C3 spikes.
 platformio==6.2.0
+
+# Offline protocol checks, including date-time formats.
+jsonschema==4.25.1
+rfc3339-validator==0.1.4

@@ -1,6 +1,6 @@
 # mono — Development setup
 
-**Current scope:** Setup and firmware size checks. The [roadmap](roadmap.md) tracks application builds.
+**Current scope:** Setup, protocol fixtures and firmware size checks. The [roadmap](roadmap.md) tracks application builds.
 
 ## Linux Mint 21.3
 
@@ -49,6 +49,13 @@ Apply these checks as the corresponding [build targets](roadmap.md) become avail
   Follow the [device validation plan](implementation-device.md#validation-plan) and check each image below.
 - **Protocol:** Test clients and server with shared examples covering missing data, unknown fields and malformed responses.
 - **Helpers:** Document inputs and usage here. Return a nonzero exit code on failure.
+
+## Protocol check
+
+Run `.venv/bin/python tools/check_protocol.py` from the repository root after installing the pinned requirements.
+The offline check validates the [schema](../protocol/v1/schema.json), positive examples, optional fields and compact body sizes.
+It also checks that malformed fixtures fail. Use the definition name before the first dot in each filename.
+Keep valid fixtures under `protocol/v1/examples/` and rejected bodies under `protocol/v1/invalid/`.
 
 ## Firmware size check
 
