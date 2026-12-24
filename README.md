@@ -9,4 +9,4 @@ The goal is to check your day and choose music without reaching for your phone.
 
 The handheld stays on your home network. A local server fetches calendar and weather updates.
 
-**Status:** In design. [Explore the screen mockups and project plan](docs/design.md).
+**Status:** In design. [Screen mockups](docs/design.md) · [Roadmap](docs/roadmap.md) · [Developer setup](docs/development.md)

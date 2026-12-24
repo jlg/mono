@@ -37,12 +37,17 @@ Never export secrets with ordinary settings.
 - The host has an accurate clock and internet access for provider updates.
 - The owner can authorize read-only Google Calendar access from a browser.
 
-## Suggestions
-
-### Local protocol
+## Local protocol
 
 Use versioned HTTPS and compact JSON. Authenticate with `Authorization: Bearer <local-key>`.
 Keep the API on the LAN. Identify the device from its credential.
+Follow [ADR 0004](adrs/0004-local-protocol.md) and [ADR 0005](adrs/0005-server-settings.md).
+Return an ETag with device settings. Reply with HTTP 304 when the supplied `If-None-Match` value matches.
+
+## Suggestions
+
+### Endpoints
+
 These paths are proposed under `/api/v1`.
 
 | Request | Purpose |
@@ -62,9 +67,6 @@ Example hourly entry for Lisbon, using Celsius and percentage rain probability.
 
 Add optional fields without breaking older clients. Reserve major versions for incompatible changes.
 Bound response sizes and paginate long lists. Avoid sending descriptions, guest lists or raw provider responses.
-
-Return `ETag: "12"` with configuration revision 12. The device later sends `If-None-Match: "12"`.
-Return HTTP 304 without a body when unchanged. Otherwise return the new settings and ETag together.
 
 ### Pairing and key rotation
 

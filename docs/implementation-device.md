@@ -65,12 +65,12 @@ See the [spike results](spikes/README.md) for test methods, previews, memory fig
 Physical X3 behaviour remains unverified.
 The [combined build](spikes/memory-budget.md) exceeded the sample app slot. Verify the actual flash layout before flashing.
 
-## Suggestions
+## Build decisions
 
 ### Desktop simulator
 
-**Prefer Option C.** Build a small SDL2 simulator. Use CrossPoint as a reference.
-Evaluate FreeInkUI before choosing the renderer. Start from [FreeInk's PlatformIO example](https://github.com/Free-Ink/freeink-sdk/blob/main/platformio.sample.ini).
+Use an [independent SDL2 simulator](adrs/0002-desktop-simulator.md) and [shared FreeInkUI renderer](adrs/0003-shared-renderer.md).
+Follow the [development setup and image checks](development.md).
 
 | PlatformIO environment | Purpose |
 |---|---|
@@ -85,6 +85,8 @@ Keep Arduino and SDL2 out of shared code.
 One packed 528 × 792 frame needs **52,272 bytes**. Two need 104,544 bytes.
 Prefer drawing directly into the driver's buffer. Account for the panel's landscape orientation.
 Expand pixels for SDL2 only on the desktop.
+
+## Suggestions
 
 ### Storage
 
