@@ -4,17 +4,16 @@
 
 ## Linux Mint 21.3
 
-Run from the repository root. Activate an existing Python 3.11 environment or create one below.
-Git ignores local virtual environments named `.venv`.
+Run from the repository root. Install Python 3.11 with venv support first.
+Keep the local Python environment in `.venv` at the repository root. Git ignores this directory.
+Development scripts live in `tools/`.
 
 ```sh
 sudo apt install build-essential pkg-config libsdl2-dev git
-# Skip these two lines if an environment is already active.
-test -x tools/.venv/bin/python || python3.11 -m venv tools/.venv
-source tools/.venv/bin/activate
-python -m pip install -r tools/requirements-dev.txt
-python -m pip check
-pio --version
+test -x .venv/bin/python || python3.11 -m venv .venv
+.venv/bin/python -m pip install -r requirements-dev.txt
+.venv/bin/python -m pip check
+.venv/bin/python -m platformio --version
 g++ -dumpfullversion
 pkg-config --modversion sdl2
 go version
@@ -25,7 +24,7 @@ Allow several gigabytes for PlatformIO downloads. The temporary combined build c
 
 ## Dependency pins
 
-Use these exact versions when creating build environments. The CLI pin lives in [tools/requirements-dev.txt](../tools/requirements-dev.txt).
+Use these exact versions when creating build environments. The CLI pin lives in [requirements-dev.txt](../requirements-dev.txt).
 The table records project pins until M1 adds build manifests.
 
 | Dependency | Pin |
@@ -54,7 +53,13 @@ Apply these checks as the corresponding [build targets](roadmap.md) become avail
 
 ## Protocol check
 
-Run `python tools/check_protocol.py` from the repository root after installing the pinned requirements.
+The checker lives at [tools/check_protocol.py](../tools/check_protocol.py).
+Run it from the repository root using the Python interpreter in `.venv`.
+
+```sh
+.venv/bin/python tools/check_protocol.py
+```
+
 The offline check validates the [schema](../protocol/v1/schema.json), positive examples, optional fields and compact body sizes.
 It also checks that malformed fixtures fail. Use the definition name before the first dot in each filename.
 Keep valid fixtures under `protocol/v1/examples/` and rejected bodies under `protocol/v1/invalid/`.
