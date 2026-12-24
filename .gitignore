@@ -1,0 +1,53 @@
+# Go builds and tests
+/monod
+/server/monod
+/bin/
+/server/bin/
+*.test
+coverage.out
+coverage.html
+
+# PlatformIO and native builds
+.pio/
+.pioenvs/
+.piolibdeps/
+platformio.local.ini
+compile_commands.json
+/build/
+/firmware/build/
+
+# Local server and simulator state
+/server/data/
+/firmware/sdcard/
+/firmware/screenshots/
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.log
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+/config.toml
+/server/config.toml
+/firmware/config.json
+secrets/
+secrets.h
+*.key
+*.pem
+credentials.json
+client_secret*.json
+google.json
+google-token.json
+token.json
+
+# Editor and OS files
+.idea/
+.vscode/
+.DS_Store
+*.swp
+*~
