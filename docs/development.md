@@ -47,7 +47,8 @@ The [desktop spike](spikes/freeinkui-desktop-rendering.md) documents a compiler 
 **Build only.** The simulator uses 480 × 800. The handheld build targets the ESP32-S3 Classic.
 Do not flash these artifacts. [Verify recovery and the actual layout](x4-classic-port.md#3-establish-recovery-before-device-testing) before any writes.
 
-Run `tools/check_firmware.sh` after setup. It takes no arguments and stops on the first failure.
+Run `tools/check_firmware.sh` after setup. Run [the fixture check](#classic-fixture-link-check) after shared application changes.
+The firmware helper takes no arguments and stops on the first failure.
 Allow network access for the first build. PlatformIO caches packages under `~/.platformio`.
 Refresh the SDK with `git submodule update --init` after changing branches or pulling new pins.
 
@@ -123,15 +124,29 @@ tools/check_firmware.sh
 The `esp32-s3-devkitc1-n16r8` profile specifies 16 MiB flash and 8 MiB octal PSRAM (`qio_opi`).
 PlatformIO reported 26,100 bytes of static RAM. The driver allocates one 48,000-byte frame at runtime.
 The ELF includes SSD1677, UC8179 and UC8279 drivers. Startup draws the logo and polls buttons.
+The original port measured 456,672 bytes before the shared application changes.
 
 | Application image | Slot | Capacity in bytes | Remaining bytes |
 |---|---|---:|---:|
-| 456,672 bytes | app0 | 8,257,536 | 7,800,864 |
-| 456,672 bytes | app1 | 8,257,536 | 7,800,864 |
+| 457,632 bytes | app0 | 8,257,536 | 7,799,904 |
+| 457,632 bytes | app1 | 8,257,536 | 7,799,904 |
 
 The [build-only CSV](../firmware/x4-classic.csv) produced a partition table matching the [Licorice 20261124 image](spikes/xteink-x4-classic.md#desktop-inspection).
 The SDK notes name the filesystem `spiffs`. The stock image uses `littlefs` with subtype `0x83`.
 Preserve the device’s existing partition table and filesystem. These results establish neither hardware compatibility nor runtime memory use.
+
+### Classic fixture link check
+
+Run `tools/check_fixture_build.sh` from the repository root. It takes no arguments and never flashes hardware.
+It reuses the Classic environment and writes to `firmware/.pio/fixture-check/xteink-x4-classic/`.
+The linker keeps [`mono_fixture_check`](../firmware/src/device/fixture_check.cpp) and the application code it calls.
+Missing symbols, build failures or slot overflow fail the check.
+Neither startup nor button polling calls this function. The normal image omits it.
+
+The fixture image measured **650,912 bytes**, leaving **7,606,624 bytes** in each provisional slot.
+PlatformIO reported 27,260 bytes of static RAM. These figures exclude runtime allocations.
+The ELF contained the application controller, navigation, both themes, fixtures, sync, snapshot validation and decoder.
+It included neither SDL2 nor libcurl. Device networking and physical display transfers still need validation.
 
 ### M1 baseline
 
@@ -185,6 +200,7 @@ Apply these checks as the corresponding [build targets](roadmap.md) become avail
 - **Go:** Format changed files with `gofmt`. Run `go test ./...` and `go vet ./...` from the server module.
   Run `go test -race ./...` on a supported host after concurrency changes.
 - **Firmware:** Run `tools/check_firmware.sh`. Repeat the [integration check](#integration-check) after simulator or shared behaviour changes.
+  Run [the fixture link check](#classic-fixture-link-check) after shared application changes.
   Follow the [device validation plan](implementation-device.md#validation-plan) and check each image below.
 - **Protocol:** Test clients and server with shared examples covering missing data, unknown fields and malformed responses.
 - **Helpers:** Document inputs and usage here. Return a nonzero exit code on failure.

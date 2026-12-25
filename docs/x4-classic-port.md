@@ -19,11 +19,15 @@ Desktop tests compare SDL pixels with the packed frame, including sleep, empty l
 Visual review covered accented text, long titles, both album selections and playback controls.
 The four action positions assume equal spacing until hardware testing.
 
+The simulator runs the [shared application](../firmware/src/application.cpp) with a fixed cache or a local server.
+The [fixture build check](development.md#classic-fixture-link-check) links that application for the Classic without running it.
+
 Run the [firmware checks](development.md#firmware-builds) and [integration check](development.md#integration-check) from the repository root.
-Neither command flashes hardware.
+These commands never flash hardware.
 
 ```sh
 tools/check_firmware.sh
+tools/check_fixture_build.sh
 .venv/bin/python tools/check_integration.py
 ```
 
@@ -42,7 +46,8 @@ Keep provider integration, provisioning, real MPD playback and optional gestures
 
 ## 4. Run the shared interface on the Classic
 
-- Connect the device adapter to shared navigation, rendering and refresh state. Start with the simulator's standalone fixtures.
+- Connect the device adapter to `Application` using the standalone fixtures.
+  Pass logical buttons and elapsed time to `update`. Call `finishFrame` only after the actual panel transfer completes.
   Map side keys to Up and Down, lower buttons by physical position, and Power to short and long presses.
   Confirm the layout on hardware before finalizing action positions.
 - Continue handling input during display transfers. Preserve the frame until completion and draw the latest requested destination.

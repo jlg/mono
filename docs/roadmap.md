@@ -32,6 +32,7 @@ M7 can start independently. A music adapter remains optional.
 ## X4 Classic port · Before delivery
 
 **Complete on the workstation.** The [ESP32-S3 startup image](development.md#classic-startup-build) fits both provisional slots.
+The [shared application](development.md#classic-fixture-link-check) also links against the Classic SDK with synthetic data.
 Both themes passed desktop readback checks across [all five screens](design/simulator.png).
 Native tests and connected fixture checks passed. Physical display and input checks remain open.
 
