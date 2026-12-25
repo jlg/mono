@@ -60,10 +60,37 @@ build=firmware/.pio/build/xteink-x3
 .venv/bin/python tools/check_firmware_size.py "$build/firmware.bin" "$build/partitions.bin"
 ```
 
-Run `firmware/.pio/build/desktop/program` to see the startup screen. Press Escape or close the window to quit.
-The headless `--once` check draws one frame and exits. Native tests check rotation and the shared FreeInkUI drawing.
-The desktop test clears the window and checks that an SDL exposure event restores the startup screen.
-Navigation and themes follow in M2 and M3.
+### Interactive simulator
+
+Run the desktop program from the repository root. Add a delay to simulate slow e-ink transfers.
+
+```sh
+firmware/.pio/build/desktop/program
+firmware/.pio/build/desktop/program --refresh-ms 2000
+```
+
+| Key | Action |
+|---|---|
+| Space | Short Power. Advance or wake on the same screen. |
+| Up / Down | Navigate within one second of a step. Otherwise scroll Weather or Agenda. |
+| 1 / 2 / 3 | Select the corresponding album on Music. |
+| 4 | Redraw albums on Music or return from Now Playing. |
+| 1 on Now Playing | Pause or resume simulated playback. |
+| F1 / F2 / F3 | Advance ten minutes, one hour or to the next 06:00. |
+| P | Simulate long Power and exit. |
+| Escape or window close | Quit. |
+
+The local simulation starts at 09:00 and uses fixed 24-hour days.
+Time jumps advance inactivity and pending transfers. They never count as user input.
+Screen data stays fixed. Redraw alternates between two synthetic album sets. No server or MPD connection is required.
+
+With a two-second delay, press Space, Up, Up about 150 ms apart. Music should appear after Weather, skipping the intermediate Today frame.
+Press F1 and wait for the moon. Space should remove it without leaving Music.
+Press F2 and wait for Today. With a delay, wait for visible labels before selecting an album.
+
+The headless `--once` check draws Today and exits.
+Native tests replay the [navigation cases](spikes/navigation-under-refresh.md) across four simulated display delays.
+SDL tests verify keyboard input and window restoration during transfers.
 
 **Build only. Do not flash.** The generic ESP32-C3 board uses Arduino's `default.csv` test layout.
 Confirm the actual X3 controller, backup, recovery and partitions during M9.

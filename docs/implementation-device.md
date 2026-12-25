@@ -81,6 +81,13 @@ Follow the [development setup and image checks](development.md).
 | `native` | Headless tests with simulated time, power and network failures |
 | `xteink-x3` | ESP32-C3 firmware using Arduino and FreeInk hardware drivers |
 
+The [M2 simulator](development.md#interactive-simulator) runs the shared navigation logic with synthetic screens.
+At exactly 1,000 ms, the default navigation window has closed.
+A wake press leaves that window closed. Now Playing occupies Music's position in the loop.
+During transfers, keep the visible actions separate from the requested screen.
+Ignore front buttons when the visible screen differs from the destination.
+Use the visible album choices during a redraw.
+
 Share navigation, themes, rendering and protocol logic across targets.
 Isolate display, input, storage, network, clock and power behind small interfaces.
 Keep Arduino, FreeInk hardware drivers and SDL2 inside platform adapters.
