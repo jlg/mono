@@ -30,3 +30,9 @@ Prioritize memory and input responsiveness. Music library scale can wait.
 | 14 Runtime memory | Measure minimum free heap, largest contiguous block and task stack margins under realistic loads. |
 
 Test cached settings and direct playback during an assistant server outage.
+
+## Alternative hardware · 25 December 2026
+
+| Spike | Status | Evidence or dependency |
+|---|---|---|
+| 15 [Xteink X4 Classic (V2)](xteink-x4-classic.md) | Partial | Inspected stock firmware. Recovery, sensors, display and power checks require a physical X4 Classic. |
