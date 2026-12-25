@@ -19,14 +19,19 @@ def run(*args, **kwargs):
 def stop(server):
     if server:
         server.terminate()
-        server.wait(timeout=10)
+        if server.wait(timeout=10) != 0:
+            raise RuntimeError("Fixture server failed")
 
 
-def session(directory):
+def session(directory, providers=False):
     cert = directory / "cert.pem"
     key = directory / "server.key"
     server = directory / "monod"
-    run("go", "build", "-o", server, ".", cwd=ROOT / "server")
+    if providers:
+        server = directory / "providers.test"
+        run("go", "test", "-c", "-o", server, ".", cwd=ROOT / "server")
+    else:
+        run("go", "build", "-o", server, ".", cwd=ROOT / "server")
     run("openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
         "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1",
         "-keyout", key, "-out", cert, stderr=subprocess.DEVNULL)
@@ -34,7 +39,8 @@ def session(directory):
         sock.bind(("127.0.0.1", 0))
         address = sock.getsockname()
     env = dict(os.environ, MONO_DEVICE_KEY=secrets.token_hex(32), SDL_VIDEODRIVER="dummy",
-               MONO_TEST_CERT=str(cert), MONO_TEST_PORT=str(address[1]))
+               MONO_TEST_CERT=str(cert), MONO_TEST_KEY=str(key), MONO_TEST_PORT=str(address[1]))
+    print("Testing provider responses" if providers else "Testing fixtures", flush=True)
     fixture = None
     phases = ["fresh", "offline", "partial", "empty", "stall"]
     with socket.socket() as stall, subprocess.Popen(
@@ -57,9 +63,14 @@ def session(directory):
                     stall.listen()
                 elif mode != "offline":
                     calendar = "unavailable" if mode == "partial" else mode
-                    fixture = subprocess.Popen(
-                        [server, "-cert", cert, "-key", key, "-port", str(address[1]),
-                         "-calendar", calendar], env=env, stderr=subprocess.DEVNULL)
+                    if providers:
+                        fixture = subprocess.Popen(
+                            [server, "-test.run=^TestProviderServer$"], cwd=ROOT / "server",
+                            env=dict(env, MONO_TEST_PROVIDERS=mode))
+                    else:
+                        fixture = subprocess.Popen(
+                            [server, "-cert", cert, "-key", key, "-port", str(address[1]),
+                             "-calendar", calendar], env=env, stderr=subprocess.DEVNULL)
                     for _ in range(100):
                         if fixture.poll() is not None:
                             raise RuntimeError("Fixture startup failed")
@@ -75,9 +86,9 @@ def session(directory):
             if client.wait() or phases:
                 raise RuntimeError("Integration checks failed")
         finally:
-            stop(fixture)
             if client.poll() is None:
                 client.terminate()
+            stop(fixture)
 
 
 if __name__ == "__main__":
@@ -87,5 +98,8 @@ if __name__ == "__main__":
     try:
         with tempfile.TemporaryDirectory() as tmp:
             session(Path(tmp))
+            run("go", "test", "-count=1", "-run", "^TestGoogleAuthorization$", ".",
+                cwd=ROOT / "server", env=dict(os.environ, MONO_TEST_OAUTH="1"))
+            session(Path(tmp), providers=True)
     finally:
         run(*pio, "run", "-d", "firmware", "-e", "desktop")

@@ -235,6 +235,20 @@ For example, use `primary,shared@example.invalid` with your own shared calendar 
 Omit `-weather open-meteo` for synthetic weather. Check Today and Agenda in the [connected simulator](#connect-the-simulator).
 Avoid recording screen contents or printing live dashboard responses.
 
+### Opt-in provider checks
+
+Run either command from `server/` to make a single live request sequence without starting the local API.
+Open-Meteo uses the Lisbon defaults. Google requires prior authorization and uses your configured test calendars.
+The checks report failures without printing response data. Stop any running Google sync before testing the same token.
+
+```sh
+go test -count=1 -run '^TestLiveProvider$' . -args -live-provider=open-meteo
+go test -count=1 -run '^TestLiveProvider$' . -args -live-provider=google
+```
+
+For manual Google checks, use a recurring test appointment. Move one instance and cancel another.
+Compare the affected dates against the authorized calendar. Confirm that declined invitations disappear.
+
 ## Verification
 
 Apply these checks as the corresponding [build targets](roadmap.md) become available.
@@ -298,6 +312,9 @@ It requires the desktop build dependencies, Go, OpenSSL and loopback access. It 
 The helper uses a temporary certificate, random key, ephemeral port and SDL dummy driver.
 It builds the desktop tests and restores the simulator executable afterwards.
 
-The same client reads all 24 forecast hours, then survives server shutdown and two restarts.
+The helper runs one session with fixtures and another with synthetic [provider responses](../server/testdata/).
+It also tests the OAuth callback over loopback with a simulated token exchange.
+Each client reads all 24 forecast hours, then survives server shutdown and two restarts.
+The provider session fails the second calendar page while weather stays fresh.
 Check stale data, partial recovery, a successful empty calendar, rejected credentials and missing trust.
 A stalled loopback listener tests navigation and sleep cancellation. No provider accounts or hardware are involved.

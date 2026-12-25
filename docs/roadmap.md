@@ -13,7 +13,7 @@ The M1–M5 results below predate the hardware change.
 **M3 complete.** [Swiss and Retro](design/simulator.png) render all five screens, including long titles and accented text.
 **M4 complete.** The [fixture server](development.md#run-the-fixture-server) serves synthetic data.
 **M5 complete.** The [connected simulator](development.md#connect-the-simulator) handles paginated data, outages and automatic recovery.
-**Next server milestone · M6.** Integrate calendar and weather providers. Keep live checks opt-in.
+**M6 implemented.** The [connected simulator](development.md#integration-check) passed with synthetic provider responses. [Live checks](development.md#opt-in-provider-checks) remain pending.
 
 | Milestone | Done when |
 |---|---|
@@ -26,10 +26,19 @@ The M1–M5 results below predate the hardware change.
 | M7 · Music | An isolated MPD queue plays whole albums in order. Controls work while `monod` is offline. |
 | M8 · Provisioning | Pairing, rotation, revocation and settings recovery pass interrupted-sync tests. Ordinary wake-ups retain cached settings. |
 
+### M6 · Provider integration
+
+| Stage | Workstation result |
+|---|---|
+| M6.1 · Refresh | Independent workers passed timeout, stale cache, midnight, retry and cancellation tests. |
+| M6.2 · Weather | [Open-Meteo](development.md#live-weather) normalization preserved 24 consecutive hours across both Lisbon clock changes. |
+| M6.3 · Calendar | [Google Calendar](development.md#live-google-calendar) tests covered authorization, token refresh, expanded instances, cancellations and declined invitations. |
+| M6.4 · Integration | Both themes passed with simulated providers, a failed calendar page and recovery to an empty agenda. |
+
 ### Work that can continue before delivery
 
-- **M6 comes next.** Use synthetic [provider responses](implementation-server.md) until trusted access works. Keep live provider checks opt-in.
-- **M7 can start independently.** Replace the fixed album sets and test [direct MPD playback](adrs/0006-direct-mpd.md) against an isolated queue.
+- **M6 verification.** Confirm live forecasts and recurring appointments with an authorized test account. Keep live checks opt-in.
+- **M7 comes next.** Replace the fixed album sets and test [direct MPD playback](adrs/0006-direct-mpd.md) against an isolated queue.
   A server adapter for suggestions or artwork remains optional.
 - **M8** covers pairing and [settings recovery](adrs/0005-server-settings.md). Resolve server trust and clock initialization before live device pairing.
 

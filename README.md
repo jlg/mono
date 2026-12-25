@@ -17,4 +17,7 @@ The X4 Classic is on order. The ESP32-S3 startup build draws a logo and polls bu
 The [desktop simulator](docs/development.md#interactive-simulator) runs [both themes](docs/design/simulator.png) at 480 × 800.
 Use the [fixture server](docs/development.md#run-the-fixture-server) to [test connected mode](docs/development.md#connect-the-simulator).
 
+Provider access is opt-in. Enable [Open-Meteo](docs/development.md#live-weather) and [Google Calendar](docs/development.md#live-google-calendar) independently.
+The simulator passed with synthetic provider responses. Live validation remains pending.
+
 [Product design](docs/design.md) · [Roadmap](docs/roadmap.md) · [Developer setup](docs/development.md)
