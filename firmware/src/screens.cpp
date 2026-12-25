@@ -17,7 +17,7 @@ constexpr int right = width - 24;
 constexpr int content = right - 24;
 constexpr int action = width / 4;
 
-enum class Icon { Sun, Cloud, Rain, Drop, Sunset, Moon, Shuffle, Stale };
+enum class Icon { Sun, Cloud, Rain, Drop, Sunset, Moon, Shuffle, Refresh, Stale };
 struct Album { const char* title; const char* artist; const char* track; };
 constexpr Album albums[] = {
     {"Low Tide", "Clara Vale", "Harbour Lights"}, {"Night Bus", "North Loop", "Last Stop"},
@@ -39,6 +39,10 @@ bool ink(Icon icon, int x, int y) {
     const int a = std::abs(x), b = std::abs(y);
     const int r = x*x + y*y;
     switch (icon) {
+    case Icon::Refresh:
+        // Clockwise arrow with an open right edge.
+        if (x <= 42 && y <= -5 && x+y >= 3) return true;
+        return r >= 28*28 && r <= 40*40 && (x <= 0 || y <= -22 || y >= 12);
     case Icon::Stale: {
         // Mirror the sampled pixel centres so the two Xs match on the Retro grid.
         const int u = x < 0 ? -x-1 : x;
@@ -207,7 +211,10 @@ void ScreenPainter::list(const View& view, const Cache& data) {
     const bool weather = view.screen == Screen::Weather;
     const auto& page = weather ? data.hourly : data.agenda;
     const int count = page.count();
-    if (page.status == Status::Stale) {
+    if (view.refreshing) {
+        icon(Icon::Refresh, 50, 126, 48);
+        text(box(86, 102, content-250, 48), "Refreshing", Small);
+    } else if (page.status == Status::Stale) {
         stale(26, 126);
     } else {
         const char* status = page.status == Status::Unavailable ? "Unavailable" :

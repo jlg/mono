@@ -47,7 +47,7 @@ func setup(t *testing.T) (*server, *time.Time) {
 func request(t *testing.T, s *server, path, body string, status int) *httptest.ResponseRecorder {
 	t.Helper()
 	method := "GET"
-	if path == ackPath {
+	if path == ackPath || path == calendarRefreshPath || path == weatherRefreshPath {
 		method = "POST"
 	}
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -61,7 +61,7 @@ func request(t *testing.T, s *server, path, body string, status int) *httptest.R
 	if status >= 400 {
 		match(t, w.Body.String(), "error."+errorsByStatus[status])
 	}
-	if status == 204 && w.Body.Len() != 0 {
+	if (status == 204 || status == 202) && w.Body.Len() != 0 {
 		t.Fatal("unexpected response body")
 	}
 	return w
@@ -115,6 +115,9 @@ func TestInvalidRoutes(t *testing.T) {
 		{"GET", configPath + "/"},
 		{"POST", dashboardPath},
 		{"GET", ackPath},
+		{"GET", calendarRefreshPath},
+		{"POST", weatherRefreshPath + "?cursor=test"},
+		{"POST", calendarRefreshPath}, // Non-empty body.
 		{"POST", ackPath + "?extra=1"},
 		{"GET", configPath + "?cursor=abc"},
 		{"GET", agendaPath + "?cursor="},
@@ -340,4 +343,34 @@ func TestAckIntegerNotation(t *testing.T) {
 	s, _ := setup(t)
 	request(t, s, ackPath, `{"revision":2147483647}`, 409)
 	request(t, s, ackPath, `{"revision":7,"extra":{"future":1.5}}`, 204)
+}
+
+func TestRefreshRoutes(t *testing.T) {
+	s, now := setup(t)
+	first := s.dashboard(*now)
+	for _, path := range []string{calendarRefreshPath, weatherRefreshPath} {
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, httptest.NewRequest("POST", path, nil))
+		if w.Code != 401 {
+			t.Fatal("missing authentication")
+		}
+		r := httptest.NewRequest("POST", path+"?cursor=test", nil)
+		r.Header.Set("Authorization", s.auth)
+		w = httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if w.Code != 400 || s.calendar.pending || s.weather.pending {
+			t.Fatal("invalid request triggered work")
+		}
+		*now = now.Add(time.Second)
+		request(t, s, path, "", 202)
+		d := s.dashboard(*now)
+		if path == calendarRefreshPath {
+			if !d.Calendar.Updated.Equal(*now) || !d.Weather.Updated.Equal(*first.Weather.Updated) {
+				t.Fatal("calendar fixture isolation")
+			}
+		} else if !d.Weather.Updated.Equal(*now) || !d.Calendar.Updated.Equal(*first.Calendar.Updated) {
+			t.Fatal("weather fixture isolation")
+		}
+		first = d
+	}
 }

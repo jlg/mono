@@ -45,6 +45,8 @@ type cache[T any] struct {
 	updated time.Time
 	value   T
 	failed  bool
+	pending bool
+	wake    chan struct{}
 }
 
 type freshness struct {
@@ -64,16 +66,17 @@ func (c *cache[T]) usable(now time.Time) bool {
 }
 
 func (c *cache[T]) read(now time.Time) (freshness, *T) {
-	if c.fixture != nil && (!c.usable(now) || now.Sub(c.updated) >= c.ttl || c.failed) {
+	if c.fixture != nil && (c.pending || !c.usable(now) || now.Sub(c.updated) >= c.ttl || c.failed) {
 		value, err := c.fixture(now)
 		c.record(now, value, err)
+		c.pending = false
 	}
 	if !c.usable(now) {
 		return freshness{Status: "unavailable"}, nil
 	}
 	updated := c.updated
 	status := "fresh"
-	if c.failed || now.Sub(updated) >= c.ttl {
+	if c.pending || c.failed || now.Sub(updated) >= c.ttl {
 		status = "stale"
 	}
 	value := c.value

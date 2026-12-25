@@ -21,6 +21,7 @@ struct View {
     Playback playback = Playback::Stopped;
     bool asleep = false;
     unsigned revision = 0;
+    bool refreshing = false;
 };
 
 constexpr int rows = 5;
@@ -43,6 +44,13 @@ public:
     const View& view() const { return current; }
     bool poweredOff() const { return off; }
     void setRows(int forecast, int events, int elapsedHours = 0);
+    void noteInput(uint64_t now) { idleReset = false; lastInput = now; }
+    void setRefreshing(bool active) {
+        if (current.refreshing != active) {
+            current.refreshing = active;
+            redraw();
+        }
+    }
     void redraw() { ++current.revision; }
 
 private:

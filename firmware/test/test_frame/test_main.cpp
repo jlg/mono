@@ -133,6 +133,29 @@ void test_stale_face_marks_only_affected_sources() {
     }
 }
 
+void test_refresh_only_changes_the_status_line() {
+    for (auto theme : {Theme::Swiss, Theme::Retro}) {
+        for (auto screen : {Screen::Agenda, Screen::Weather}) {
+            View view{screen};
+            view.offset = 4;
+            drawView(reference, view, theme, fixtures());
+            view.refreshing = true;
+            drawView(frame, view, theme, fixtures());
+            TEST_ASSERT_TRUE(hasInk(30, 115, 8, 24));
+            TEST_ASSERT_FALSE(hasInk(44, 122, 8, 8));
+            TEST_ASSERT_TRUE(hasInk(62, 112, 8, 12));
+            TEST_ASSERT_TRUE(std::memcmp(reference, frame, frameBytes) != 0);
+            for (int x = 0; x < width; ++x) {
+                for (int y = 0; y < height; ++y) {
+                    if (x >= 26 && x < 268 && y >= 102 && y < 150) continue;
+                    if (isWhite(reference, x, y) != isWhite(frame, x, y))
+                        TEST_FAIL_MESSAGE("Refresh changed content outside the status line");
+                }
+            }
+        }
+    }
+}
+
 void test_shuffle_icon_above_fourth_button() {
     View view;
     view.screen = Screen::Music;
@@ -214,6 +237,7 @@ int main() {
     RUN_TEST(test_startup_frame);
     RUN_TEST(test_all_screens_and_sleep_overlay);
     RUN_TEST(test_stale_face_marks_only_affected_sources);
+    RUN_TEST(test_refresh_only_changes_the_status_line);
     RUN_TEST(test_shuffle_icon_above_fourth_button);
     RUN_TEST(test_long_titles_stay_in_their_rows);
     RUN_TEST(test_page_marks);

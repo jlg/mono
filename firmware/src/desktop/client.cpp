@@ -39,15 +39,25 @@ size_t Client::receive(char* data, size_t size, size_t count, void* context) {
 }
 
 bool Client::start(Source source, const std::string& cursor) {
-    if (!valid() || request) return false;
     const char* path = source == Source::Dashboard ? "dashboard" :
                        source == Source::Agenda ? "calendar/today" : "weather/hourly";
     auto url = base + path;
     if (!cursor.empty()) url += "?cursor=" + cursor;
-    capacity = limit(source);
+    return begin(url, false, limit(source));
+}
+
+bool Client::requestRefresh(Source source) {
+    if (source == Source::Dashboard) return false;
+    return begin(base + (source == Source::Agenda ? "calendar/refresh" : "weather/refresh"), true, 0);
+}
+
+bool Client::begin(const std::string& url, bool post, size_t maxBody) {
+    if (!valid() || request) return false;
+    capacity = maxBody;
     request = curl_easy_init();
     if (!request) return false;
     if (curl_easy_setopt(request, CURLOPT_URL, url.c_str()) ||
+        (post && curl_easy_setopt(request, CURLOPT_POSTFIELDS, "")) ||
         curl_easy_setopt(request, CURLOPT_PROXY, "") ||
         curl_easy_setopt(request, CURLOPT_CAINFO, certificate.c_str()) ||
         curl_easy_setopt(request, CURLOPT_HTTPHEADER, headers) ||
@@ -73,8 +83,10 @@ bool Client::poll(Response& response) {
             message->data.result != CURLE_OK) continue;
         char* type = nullptr;
         curl_easy_getinfo(request, CURLINFO_CONTENT_TYPE, &type);
-        if (!type || std::strcmp(type, "application/json")) continue;
-        curl_easy_getinfo(request, CURLINFO_RESPONSE_CODE, &response.status);
+        long status = 0;
+        curl_easy_getinfo(request, CURLINFO_RESPONSE_CODE, &status);
+        if (status != 202 && (!type || std::strcmp(type, "application/json"))) continue;
+        response.status = status;
         response.body = std::move(body);
     }
     cancel();

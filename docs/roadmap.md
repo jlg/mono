@@ -38,19 +38,12 @@ The [connected simulator](development.md#integration-check) passed with syntheti
 
 ### Manual provider refresh
 
-**M6 follow-up · Planned.** Press `R` in the connected simulator or shake the awake Classic vigorously to request a refresh.
-Have `monod` fetch calendar and weather immediately, even when its caches are fresh. Keep routine polling and wake behaviour unchanged.
+**M6 follow-up · Implemented in the connected simulator.** Press `R` on Agenda for calendar or Weather for forecasts.
+The [selected provider](adrs/0011-screen-provider-refresh.md) refreshes even when its cache is fresh.
+The screen shows “Refreshing” immediately. Cached rows remain visible until a complete fresh snapshot arrives.
+The [integration check](development.md#integration-check) exercises both endpoints with synthetic responses.
 
-Keep the current view visible and mark its cached data stale immediately.
-Clear each stale marker only after the device receives and validates the corresponding successful refresh.
-An earlier cached response cannot clear the marker. Keep it after a failure, even if the other provider succeeds.
-
-For example, press `R` on Today with fresh caches. Simulate a calendar timeout and a successful weather update.
-Weather should become fresh while the cached appointment stays stale until calendar recovery.
-Test both themes, then [verify shake detection](spikes/xteink-x4-classic.md#motion-and-connectivity) on hardware.
-
-**Open protocol questions.** Use a dedicated authenticated endpoint or an HTTP request header?
-How should the device identify completion without waiting on provider calls in the HTTP handler?
+**Hardware pending.** Map a vigorous shake to the same action after [verifying the Classic sensor](spikes/xteink-x4-classic.md#motion-and-connectivity).
 
 ### Work that can continue before delivery
 
@@ -105,3 +98,4 @@ Record results under [spikes 11–14](spikes/README.md). Revisit memory and batt
 - [0008 · Device cache and snapshot consistency](adrs/0008-device-cache-consistency.md)
 - [0009 · X4 Classic target](adrs/0009-x4-classic.md)
 - [0010 · Independent provider refresh](adrs/0010-provider-refresh.md)
+- [0011 · Manual provider refresh by screen](adrs/0011-screen-provider-refresh.md)

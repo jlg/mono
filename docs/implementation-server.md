@@ -33,6 +33,14 @@ Keep same-day results in memory until local midnight. Restart with empty caches.
 Refresh calendars every 15 minutes and weather hourly. Limit attempts to 15 seconds and retry failures after one minute.
 For example, a calendar timeout leaves yesterday’s events unavailable and today's successful weather unchanged.
 
+### Manual provider refresh
+
+Follow [ADR 0011](adrs/0011-screen-provider-refresh.md) and the [refresh endpoints](../protocol/v1/README.md#manual-provider-refresh).
+Mark the selected cache pending and wake its worker before returning 202. Combine requests while pending.
+Ignore a scheduled result if a manual request arrived during that attempt. Run the requested fetch next.
+Clear pending when that attempt finishes. A failure keeps same-day data stale until recovery.
+Schedule the next refresh from the new attempt. Local fixtures regenerate on the next read.
+
 ### Calendar
 
 Enable [Google Calendar](development.md#live-google-calendar) with read-only event access.
@@ -117,11 +125,6 @@ Use the [desktop simulator](implementation-device.md#desktop-simulator) to test 
 Test partial outages, expired credentials, interrupted rotation, configuration rollback and older clients.
 
 ## TBD
-
-### Manual provider refresh
-
-The [M6 follow-up](roadmap.md#manual-provider-refresh) would let the device trigger both workers before cache expiry.
-Choose an authenticated endpoint or HTTP header and define how clients recognize each completed refresh.
 
 ### Devices and provisioning (M8)
 

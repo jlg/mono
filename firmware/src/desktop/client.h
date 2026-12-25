@@ -13,10 +13,12 @@ public:
     Client& operator=(const Client&) = delete;
     bool valid() const { return headers && multi; }
     bool start(Source source, const std::string& cursor = {}) override;
+    bool requestRefresh(Source source) override;
     bool poll(Response& response) override;
     void cancel() override;
 
 private:
+    bool begin(const std::string& url, bool post, size_t maxBody);
     static size_t receive(char* data, size_t size, size_t count, void* context);
     std::string certificate, base;
     curl_slist* headers = nullptr;

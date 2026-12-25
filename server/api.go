@@ -18,11 +18,13 @@ import (
 )
 
 const (
-	dashboardPath = "/api/v1/dashboard"
-	agendaPath    = "/api/v1/calendar/today"
-	hourlyPath    = "/api/v1/weather/hourly"
-	configPath    = "/api/v1/device/config"
-	ackPath       = configPath + "/ack"
+	dashboardPath       = "/api/v1/dashboard"
+	agendaPath          = "/api/v1/calendar/today"
+	hourlyPath          = "/api/v1/weather/hourly"
+	calendarRefreshPath = "/api/v1/calendar/refresh"
+	weatherRefreshPath  = "/api/v1/weather/refresh"
+	configPath          = "/api/v1/device/config"
+	ackPath             = configPath + "/ack"
 
 	dashboardLimit = 2048
 	agendaLimit    = 4096
@@ -62,14 +64,16 @@ func newServer(key string, now func() time.Time) *server {
 	s := &server{
 		auth:     "Bearer " + key,
 		now:      now,
-		calendar: cache[agenda]{fixture: fixtureCalendar, ttl: 15 * time.Minute},
-		weather:  cache[forecast]{fixture: fixtureWeather, ttl: time.Hour},
+		calendar: cache[agenda]{fixture: fixtureCalendar, wake: make(chan struct{}, 1), ttl: 15 * time.Minute},
+		weather:  cache[forecast]{fixture: fixtureWeather, wake: make(chan struct{}, 1), ttl: time.Hour},
 		desired:  settings{7, "swiss", 1000, 600, 3600, "06:00", address{"moode.local", 6600}},
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+dashboardPath, withoutQuery(s.serveDashboard))
 	mux.HandleFunc("GET "+agendaPath, s.serveDetail(agendaLimit))
 	mux.HandleFunc("GET "+hourlyPath, s.serveDetail(hourlyLimit))
+	mux.HandleFunc("POST "+calendarRefreshPath, serveRefresh(s, &s.calendar))
+	mux.HandleFunc("POST "+weatherRefreshPath, serveRefresh(s, &s.weather))
 	mux.HandleFunc("GET "+configPath, withoutQuery(s.serveConfig))
 	mux.HandleFunc("POST "+ackPath, s.serveAck)
 	mux.HandleFunc("/", badRequest)
@@ -187,6 +191,26 @@ func (s *server) serveDetail(limit int) http.HandlerFunc {
 		status, data := s.detail(r.URL.Path, cursor, s.now().Truncate(time.Second), limit)
 		s.mu.Unlock()
 		respond(w, status, data, limit)
+	}
+}
+
+func serveRefresh[T any](s *server, c *cache[T]) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var b [1]byte
+		if n, err := io.ReadFull(r.Body, b[:]); r.URL.RawQuery != "" || n != 0 || err != io.EOF {
+			badRequest(w, r)
+			return
+		}
+		s.mu.Lock()
+		// Coalesce requests until the worker publishes. Local fixtures run on the next read.
+		if !c.pending {
+			c.pending = true
+			if c.fixture == nil {
+				c.wake <- struct{}{}
+			}
+		}
+		s.mu.Unlock()
+		w.WriteHeader(http.StatusAccepted)
 	}
 }
 
