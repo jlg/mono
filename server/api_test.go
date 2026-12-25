@@ -93,6 +93,18 @@ func TestSharedExamples(t *testing.T) {
 	match(t, request(t, s, dashboardPath, "", 200).Body.String(), "dashboard")
 }
 
+func TestAuthenticationBeforeRouting(t *testing.T) {
+	s, _ := setup(t)
+	for _, target := range []string{dashboardPath, "/unknown", "/api//v1/dashboard"} {
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, httptest.NewRequest("GET", target, nil))
+		if w.Code != 401 || w.Header().Get("WWW-Authenticate") != "Bearer" || w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("%s: status %d, headers %v", target, w.Code, w.Header())
+		}
+		match(t, w.Body.String(), "error.unauthorized")
+	}
+}
+
 func TestInvalidRoutes(t *testing.T) {
 	s, _ := setup(t)
 	for _, tc := range []struct{ method, target string }{

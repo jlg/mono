@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+	"path"
 	"regexp"
 	"strconv"
 	"strings"
@@ -46,7 +47,7 @@ type address struct {
 }
 
 type server struct {
-	mux       http.ServeMux
+	http.Handler
 	auth      string
 	now       func() time.Time
 	mu        sync.Mutex
@@ -65,11 +66,14 @@ func newServer(key string, now func() time.Time) *server {
 		weather:  cache[forecast]{load: fixtureWeather, ttl: time.Hour},
 		desired:  settings{7, "swiss", 1000, 600, 3600, "06:00", address{"moode.local", 6600}},
 	}
-	s.mux.HandleFunc("GET "+dashboardPath, withoutQuery(s.serveDashboard))
-	s.mux.HandleFunc("GET "+agendaPath, s.serveDetail(agendaLimit))
-	s.mux.HandleFunc("GET "+hourlyPath, s.serveDetail(hourlyLimit))
-	s.mux.HandleFunc("GET "+configPath, withoutQuery(s.serveConfig))
-	s.mux.HandleFunc("POST "+ackPath, s.serveAck)
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+dashboardPath, withoutQuery(s.serveDashboard))
+	mux.HandleFunc("GET "+agendaPath, s.serveDetail(agendaLimit))
+	mux.HandleFunc("GET "+hourlyPath, s.serveDetail(hourlyLimit))
+	mux.HandleFunc("GET "+configPath, withoutQuery(s.serveConfig))
+	mux.HandleFunc("POST "+ackPath, s.serveAck)
+	mux.HandleFunc("/", badRequest)
+	s.Handler = s.authenticate(validateRequest(mux))
 	return s
 }
 
@@ -118,24 +122,38 @@ func respond(w http.ResponseWriter, status int, data any, limit int) {
 	w.Write(body)
 }
 
-func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
-	auth := r.Header.Values("Authorization")
-	if len(auth) != 1 || subtle.ConstantTimeCompare([]byte(s.auth), []byte(auth[0])) != 1 {
-		w.Header().Set("WWW-Authenticate", "Bearer")
-		respond(w, http.StatusUnauthorized, nil, errorLimit)
-		return
-	}
+func badRequest(w http.ResponseWriter, _ *http.Request) {
+	respond(w, http.StatusBadRequest, nil, errorLimit)
+}
 
-	// Match the decoded path as before. Only dispatch exact method and path
-	// matches so HEAD, redirects and unknown routes get the v1 JSON error.
-	route := &http.Request{Method: r.Method, URL: &url.URL{Path: r.URL.Path}}
-	handler, pattern := s.mux.Handler(route)
-	if pattern != r.Method+" "+r.URL.Path {
-		respond(w, http.StatusBadRequest, nil, errorLimit)
-		return
-	}
-	handler.ServeHTTP(w, r)
+func (s *server) authenticate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		auth := r.Header.Values("Authorization")
+		if len(auth) != 1 || subtle.ConstantTimeCompare([]byte(s.auth), []byte(auth[0])) != 1 {
+			w.Header().Set("WWW-Authenticate", "Bearer")
+			respond(w, http.StatusUnauthorized, nil, errorLimit)
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+func validateRequest(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// ServeMux accepts HEAD for GET and redirects unclean paths. V1 rejects both.
+		if r.Method == http.MethodHead || path.Clean(r.URL.Path) != r.URL.Path {
+			badRequest(w, r)
+			return
+		}
+		// V1 matches the decoded path, including escaped slashes.
+		if r.URL.RawPath != "" {
+			r = r.Clone(r.Context())
+			r.URL.RawPath = ""
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func withoutQuery(next http.HandlerFunc) http.HandlerFunc {
