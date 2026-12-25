@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -96,6 +97,10 @@ func TestInvalidRoutes(t *testing.T) {
 	s, _ := setup(t)
 	for _, tc := range []struct{ method, target string }{
 		{"GET", "/api/v1/unknown"},
+		{"HEAD", configPath},
+		{"GET", "/api//v1/dashboard"},
+		{"GET", "/api/v1/./dashboard"},
+		{"GET", configPath + "/"},
 		{"POST", dashboardPath},
 		{"GET", ackPath},
 		{"POST", ackPath + "?extra=1"},
@@ -113,6 +118,50 @@ func TestInvalidRoutes(t *testing.T) {
 			t.Fatalf("%s %s: status %d, headers %v, applied %d", tc.method, tc.target, w.Code, w.Header(), s.applied)
 		}
 		match(t, w.Body.String(), "error.bad_request")
+	}
+}
+
+func TestDecodedRoute(t *testing.T) {
+	s, _ := setup(t)
+	match(t, request(t, s, "/api/v1/device%2Fconfig", "", 200).Body.String(), "settings")
+}
+
+type interruptedBody struct{ io.Reader }
+
+func (b interruptedBody) Read(p []byte) (int, error) {
+	n, err := b.Reader.Read(p)
+	if n > 0 {
+		return n, io.ErrUnexpectedEOF
+	}
+	return n, err
+}
+
+func TestAckBody(t *testing.T) {
+	const ack = `{"revision":7}`
+	full := ack + strings.Repeat(" ", 128-len(ack))
+	for _, tc := range []struct {
+		name   string
+		body   io.Reader
+		status int
+	}{
+		{"at limit", strings.NewReader(full), 204},
+		{"oversized", strings.NewReader(full + " "), 400},
+		{"invalid UTF-8", strings.NewReader(`{"revision":7,"extra":"` + "\xff" + `"}`), 400},
+		{"trailing data", strings.NewReader(ack + "!"), 400},
+		{"read failure", interruptedBody{strings.NewReader(ack)}, 400},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, _ := setup(t)
+			r := httptest.NewRequest("POST", ackPath, tc.body)
+			r.ContentLength = -1
+			r.Header.Set("Authorization", s.auth)
+			r.Header.Set("Content-Type", "application/json")
+			w := httptest.NewRecorder()
+			s.ServeHTTP(w, r)
+			if w.Code != tc.status || (tc.status == 400 && s.applied != 0) {
+				t.Fatalf("status %d, applied %d", w.Code, s.applied)
+			}
+		})
 	}
 }
 

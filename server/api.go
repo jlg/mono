@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"crypto/subtle"
 	"encoding/json"
 	"io"
@@ -45,6 +46,7 @@ type address struct {
 }
 
 type server struct {
+	mux       http.ServeMux
 	auth      string
 	now       func() time.Time
 	mu        sync.Mutex
@@ -56,13 +58,19 @@ type server struct {
 }
 
 func newServer(key string, now func() time.Time) *server {
-	return &server{
+	s := &server{
 		auth:     "Bearer " + key,
 		now:      now,
 		calendar: cache[agenda]{load: fixtureCalendar, ttl: 15 * time.Minute},
 		weather:  cache[forecast]{load: fixtureWeather, ttl: time.Hour},
 		desired:  settings{7, "swiss", 1000, 600, 3600, "06:00", address{"moode.local", 6600}},
 	}
+	s.mux.HandleFunc("GET "+dashboardPath, withoutQuery(s.serveDashboard))
+	s.mux.HandleFunc("GET "+agendaPath, s.serveDetail(agendaLimit))
+	s.mux.HandleFunc("GET "+hourlyPath, s.serveDetail(hourlyLimit))
+	s.mux.HandleFunc("GET "+configPath, withoutQuery(s.serveConfig))
+	s.mux.HandleFunc("POST "+ackPath, s.serveAck)
+	return s
 }
 
 type calendarSummary struct {
@@ -119,53 +127,49 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	path := r.URL.Path
-	if r.Method == http.MethodPost && path == ackPath && r.URL.RawQuery == "" {
-		respond(w, s.ack(r), nil, errorLimit)
-		return
-	}
-
-	cursor, valid := parseCursor(r.URL)
-	if r.Method != http.MethodGet || !valid {
+	// Match the decoded path as before. Only dispatch exact method and path
+	// matches so HEAD, redirects and unknown routes get the v1 JSON error.
+	route := &http.Request{Method: r.Method, URL: &url.URL{Path: r.URL.Path}}
+	handler, pattern := s.mux.Handler(route)
+	if pattern != r.Method+" "+r.URL.Path {
 		respond(w, http.StatusBadRequest, nil, errorLimit)
 		return
 	}
+	handler.ServeHTTP(w, r)
+}
 
-	switch path {
-	case dashboardPath:
-		s.mu.Lock()
-		data := s.dashboard(s.now().Truncate(time.Second))
-		s.mu.Unlock()
-		respond(w, http.StatusOK, data, dashboardLimit)
-	case agendaPath, hourlyPath:
-		limit := hourlyLimit
-		if path == agendaPath {
-			limit = agendaLimit
+func withoutQuery(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q, err := url.ParseQuery(r.URL.RawQuery)
+		if err != nil || len(q) != 0 {
+			respond(w, http.StatusBadRequest, nil, errorLimit)
+			return
 		}
-		s.mu.Lock()
-		status, data := s.detail(path, cursor, s.now().Truncate(time.Second), limit)
-		s.mu.Unlock()
-		respond(w, status, data, limit)
-	case configPath:
-		s.serveConfig(w, r)
-	default:
-		respond(w, http.StatusBadRequest, nil, errorLimit)
+		next(w, r)
 	}
 }
 
-func parseCursor(u *url.URL) (string, bool) {
-	q, err := url.ParseQuery(u.RawQuery)
-	if err != nil {
-		return "", false
+func (s *server) serveDashboard(w http.ResponseWriter, r *http.Request) {
+	s.mu.Lock()
+	data := s.dashboard(s.now().Truncate(time.Second))
+	s.mu.Unlock()
+	respond(w, http.StatusOK, data, dashboardLimit)
+}
+
+func (s *server) serveDetail(limit int) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		q, err := url.ParseQuery(r.URL.RawQuery)
+		cursor := q.Get("cursor")
+		validCursor := len(q) == 1 && len(q["cursor"]) == 1 && cursorPattern.MatchString(cursor)
+		if err != nil || (len(q) > 0 && !validCursor) {
+			respond(w, http.StatusBadRequest, nil, errorLimit)
+			return
+		}
+		s.mu.Lock()
+		status, data := s.detail(r.URL.Path, cursor, s.now().Truncate(time.Second), limit)
+		s.mu.Unlock()
+		respond(w, status, data, limit)
 	}
-	if len(q) == 0 {
-		return "", true
-	}
-	if u.Path != agendaPath && u.Path != hourlyPath {
-		return "", false
-	}
-	cursor := q.Get("cursor")
-	return cursor, len(q) == 1 && len(q["cursor"]) == 1 && cursorPattern.MatchString(cursor)
 }
 
 func (s *server) serveConfig(w http.ResponseWriter, r *http.Request) {
@@ -187,15 +191,24 @@ func (s *server) serveConfig(w http.ResponseWriter, r *http.Request) {
 	respond(w, http.StatusOK, config, configLimit)
 }
 
+func (s *server) serveAck(w http.ResponseWriter, r *http.Request) {
+	if r.URL.RawQuery != "" {
+		respond(w, http.StatusBadRequest, nil, errorLimit)
+		return
+	}
+	respond(w, s.ack(r), nil, errorLimit)
+}
+
 func (s *server) ack(r *http.Request) int {
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/json" {
 		return 400
 	}
-	b, err := io.ReadAll(io.LimitReader(r.Body, ackLimit+1))
+	// EOF before the extra byte proves the entire body fits, including whitespace.
+	b, err := bufio.NewReaderSize(r.Body, ackLimit+1).Peek(ackLimit + 1)
 	var fields map[string]json.RawMessage
 	var revision int
-	if err != nil || len(b) > ackLimit || !utf8.Valid(b) || json.Unmarshal(b, &fields) != nil {
+	if err != io.EOF || !utf8.Valid(b) || json.Unmarshal(b, &fields) != nil {
 		return 400
 	}
 	if json.Unmarshal(fields["revision"], &revision) != nil || revision < 1 || revision > 2147483647 {
