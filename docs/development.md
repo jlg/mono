@@ -9,7 +9,7 @@ Keep the local Python environment in `.venv` at the repository root. Git ignores
 Development scripts live in `tools/`.
 
 ```sh
-sudo apt install build-essential pkg-config libsdl2-dev git
+sudo apt install build-essential pkg-config libsdl2-dev libcurl4-openssl-dev git
 git submodule update --init
 test -x .venv/bin/python || python3.11 -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt

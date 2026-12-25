@@ -1,3 +1,4 @@
+#include "desktop/client.h"
 #include "frame.h"
 
 #include <SDL2/SDL.h>
@@ -123,8 +124,22 @@ void test_morning_before_idle_reset() {
     TEST_ASSERT_TRUE(matches(nav.view()));
 }
 
+void test_client_lifecycle() {
+    TEST_ASSERT_FALSE(Client("test.pem", nullptr).valid());
+    TEST_ASSERT_FALSE(Client("test.pem", "bad\nheader").valid());
+    Client client("test.pem", "synthetic");
+    TEST_ASSERT_TRUE(client.valid());
+    TEST_ASSERT_TRUE(client.start(Source::Dashboard));
+    TEST_ASSERT_FALSE(client.start(Source::Agenda));
+    client.cancel();
+    Response result;
+    TEST_ASSERT_FALSE(client.poll(result));
+    TEST_ASSERT_TRUE(client.start(Source::Hourly));
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_client_lifecycle);
     RUN_TEST(test_exposure_preserves_visible_frame_during_slow_refresh);
     RUN_TEST(test_slow_refresh_finishes_at_latest_destination);
     RUN_TEST(test_keyboard_playback_and_wake);
