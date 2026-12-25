@@ -92,6 +92,52 @@ func TestSharedExamples(t *testing.T) {
 	match(t, request(t, s, dashboardPath, "", 200).Body.String(), "dashboard")
 }
 
+func TestInvalidRoutes(t *testing.T) {
+	s, _ := setup(t)
+	for _, tc := range []struct{ method, target string }{
+		{"GET", "/api/v1/unknown"},
+		{"POST", dashboardPath},
+		{"GET", ackPath},
+		{"POST", ackPath + "?extra=1"},
+		{"GET", configPath + "?cursor=abc"},
+		{"GET", agendaPath + "?cursor="},
+		{"GET", hourlyPath + "?cursor=abc&extra=1"},
+		{"GET", hourlyPath + "?cursor=%zz"},
+	} {
+		r := httptest.NewRequest(tc.method, tc.target, strings.NewReader(`{"revision":7}`))
+		r.Header.Set("Authorization", s.auth)
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if w.Code != 400 || w.Header().Get("Cache-Control") != "no-store" || s.applied != 0 {
+			t.Fatalf("%s %s: status %d, headers %v, applied %d", tc.method, tc.target, w.Code, w.Header(), s.applied)
+		}
+		match(t, w.Body.String(), "error.bad_request")
+	}
+}
+
+func TestConfigTagMatching(t *testing.T) {
+	s, _ := setup(t)
+	for _, tc := range []struct {
+		tags   []string
+		status int
+	}{
+		{[]string{`"6", "17"`}, 200},
+		{[]string{`"6", W/"7"`}, 304},
+		{[]string{`"6"`, `"7"`}, 304},
+		{[]string{"*"}, 304},
+	} {
+		r := httptest.NewRequest("GET", configPath, nil)
+		r.Header.Set("Authorization", s.auth)
+		r.Header["If-None-Match"] = tc.tags
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if w.Code != tc.status || w.Header().Get("ETag") != `"7"` || (w.Code == 304 && w.Body.Len() != 0) {
+			t.Fatalf("tags %v: status %d, headers %v, body length %d", tc.tags, w.Code, w.Header(), w.Body.Len())
+		}
+	}
+}
+
 func TestConfig(t *testing.T) {
 	s, _ := setup(t)
 	tag := request(t, s, configPath, "", 200).Header().Get("ETag")
