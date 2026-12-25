@@ -12,6 +12,8 @@ static_assert(frameBytes == 52272);
 
 // The caller owns the packed frame and keeps it unchanged during transfer.
 void drawStartup(uint8_t* frame);
+struct View;
+void drawView(uint8_t* frame, const View& view);
 
 inline bool isWhite(const uint8_t* frame, int x, int y) {
     return frame[(width - 1 - x) * stride + y / 8] & (0x80 >> (y % 8));

@@ -3,7 +3,8 @@
 #include <SDL2/SDL.h>
 #include <unity.h>
 
-bool runEventLoop(SDL_Window* window);
+#include "desktop/simulator.h"
+using namespace mono;
 
 static SDL_Window* window;
 
@@ -11,6 +12,7 @@ void setUp() {
     TEST_ASSERT_EQUAL_INT(0, SDL_Init(SDL_INIT_VIDEO));
     window = SDL_CreateWindow("mono test", 0, 0, mono::width, mono::height, SDL_WINDOW_HIDDEN);
     TEST_ASSERT_NOT_NULL(window);
+    TEST_ASSERT_TRUE(showInitialView(window, View{}));
 }
 
 void tearDown() {
@@ -18,31 +20,105 @@ void tearDown() {
     SDL_Quit();
 }
 
-void test_exposure_restores_startup_screen() {
+static void key(SDL_Keycode code, bool repeat = false) {
+    SDL_Event event{};
+    event.type = SDL_KEYDOWN;
+    event.key.keysym.sym = code;
+    event.key.repeat = repeat;
+    TEST_ASSERT_EQUAL_INT(1, SDL_PushEvent(&event));
+}
+
+static bool matches(const View& view) {
+    static uint8_t expected[frameBytes];
+    drawView(expected, view);
+    auto* surface = SDL_GetWindowSurface(window);
+    if (!surface || surface->format->BytesPerPixel != 4) return false;
+    const auto* pixels = static_cast<const Uint32*>(surface->pixels);
+    const auto white = SDL_MapRGB(surface->format, 255, 255, 255);
+    const auto black = SDL_MapRGB(surface->format, 0, 0, 0);
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            if (pixels[y * surface->pitch / 4 + x] != (isWhite(expected, x, y) ? white : black)) return false;
+        }
+    }
+    return true;
+}
+
+void test_exposure_preserves_visible_frame_during_slow_refresh() {
+    Navigation nav;
+    key(SDLK_SPACE);
+    key(SDLK_UP);
+    key(SDLK_UP);
     auto* surface = SDL_GetWindowSurface(window);
     TEST_ASSERT_NOT_NULL(surface);
-    const auto white = SDL_MapRGB(surface->format, 255, 255, 255);
-    TEST_ASSERT_EQUAL_INT(0, SDL_FillRect(surface, nullptr, white));
-
+    TEST_ASSERT_EQUAL_INT(0, SDL_FillRect(surface, nullptr, 0));
+    TEST_ASSERT_FALSE(matches(View{}));
     SDL_Event event{};
     event.type = SDL_WINDOWEVENT;
-    event.window.windowID = SDL_GetWindowID(window);
     event.window.event = SDL_WINDOWEVENT_EXPOSED;
     TEST_ASSERT_EQUAL_INT(1, SDL_PushEvent(&event));
-    event.type = SDL_QUIT;
-    TEST_ASSERT_EQUAL_INT(1, SDL_PushEvent(&event));
-    TEST_ASSERT_TRUE(runEventLoop(window));
+    key(SDLK_1);
+    key(SDLK_ESCAPE);
+    TEST_ASSERT_TRUE(runEventLoop(window, nav, 2000));
+    TEST_ASSERT_TRUE(nav.view().screen == Screen::Music);
+    TEST_ASSERT_TRUE(matches(View{}));
+}
 
-    // The top left of the wordmark should be black again.
-    surface = SDL_GetWindowSurface(window);
-    TEST_ASSERT_NOT_NULL(surface);
-    TEST_ASSERT_EQUAL_INT(4, surface->format->BytesPerPixel);
-    const auto* pixels = static_cast<const Uint32*>(surface->pixels);
-    TEST_ASSERT_EQUAL_UINT32(SDL_MapRGB(surface->format, 0, 0, 0), pixels[346 * surface->pitch / 4 + 64]);
+void test_slow_refresh_finishes_at_latest_destination() {
+    Navigation nav;
+    key(SDLK_SPACE);
+    key(SDLK_UP);
+    key(SDLK_UP);
+    key(SDLK_F1); // Finish Weather and start sleeping Music.
+    key(SDLK_F1); // Finish Music without another input.
+    key(SDLK_ESCAPE);
+    TEST_ASSERT_TRUE(runEventLoop(window, nav, 2000));
+    TEST_ASSERT_TRUE(nav.view().screen == Screen::Music);
+    TEST_ASSERT_TRUE(nav.view().asleep);
+    TEST_ASSERT_TRUE(matches(nav.view()));
+}
+
+void test_keyboard_playback_and_wake() {
+    Navigation nav;
+    key(SDLK_SPACE);
+    key(SDLK_SPACE, true);
+    key(SDLK_DOWN);
+    key(SDLK_DOWN);
+    key(SDLK_4);
+    key(SDLK_3);
+    key(SDLK_1);
+    key(SDLK_F1);
+    key(SDLK_SPACE);
+    key(SDLK_p);
+    key(SDLK_ESCAPE);
+    TEST_ASSERT_TRUE(runEventLoop(window, nav, 0));
+    TEST_ASSERT_TRUE(nav.poweredOff());
+    TEST_ASSERT_FALSE(nav.view().asleep);
+    TEST_ASSERT_TRUE(nav.view().screen == Screen::NowPlaying);
+    TEST_ASSERT_TRUE(nav.view().paused);
+    TEST_ASSERT_EQUAL(5, nav.view().album);
+    TEST_ASSERT_TRUE(matches(nav.view()));
+}
+
+void test_morning_before_idle_reset() {
+    Navigation nav;
+    for (int i = 0; i < 20; ++i) key(SDLK_F2);
+    key(SDLK_F1);
+    key(SDLK_SPACE);
+    key(SDLK_SPACE);
+    key(SDLK_F3);
+    key(SDLK_ESCAPE);
+    TEST_ASSERT_TRUE(runEventLoop(window, nav, 0));
+    TEST_ASSERT_TRUE(nav.view().asleep);
+    TEST_ASSERT_TRUE(nav.view().screen == Screen::Today);
+    TEST_ASSERT_TRUE(matches(nav.view()));
 }
 
 int main() {
     UNITY_BEGIN();
-    RUN_TEST(test_exposure_restores_startup_screen);
+    RUN_TEST(test_exposure_preserves_visible_frame_during_slow_refresh);
+    RUN_TEST(test_slow_refresh_finishes_at_latest_destination);
+    RUN_TEST(test_keyboard_playback_and_wake);
+    RUN_TEST(test_morning_before_idle_reset);
     return UNITY_END();
 }
