@@ -29,8 +29,53 @@ Check the [FreeInk build profiles](../../firmware/vendor/freeink-sdk/platformio.
 These figures describe published specifications and build targets. We measured no devices.
 
 The [S3](https://documentation.espressif.com/esp32_s3_datasheet_en.pdf) adds hardware single-precision arithmetic and vector instructions over the [C3](https://documentation.espressif.com/ESP32-C3_Datasheet_en.pdf).
-Optimized image processing could benefit. PSRAM could hold artwork and cached screens while preserving internal memory for networking.
+Optimized image processing could benefit.
 Battery capacity alone cannot predict runtime.
+
+## What extra memory changes for Mono
+
+**Proposal** — Try the simulator's existing data model on the Classic before designing smaller device-specific representations.
+Spend extra memory on validated data and artwork first. Keep the [single framebuffer](../adrs/0003-shared-renderer.md) and redraw only visible changes.
+
+The [C3 estimate](memory-budget.md) left 159.4 KiB before runtime costs. The Classic's 8 MiB of PSRAM is a separate memory pool.
+Measure internal SRAM and PSRAM separately. Keep room in internal memory for task stacks, networking and driver allocations.
+Confirm that large allocations actually use PSRAM.
+
+### Refreshes and offline use
+
+- Keep the last complete agenda or forecast visible while building its replacement in PSRAM.
+  Decode one page at a time. Swap only after validating the complete snapshot.
+  Discard an incomplete replacement on allocation failure and mark the previous data stale.
+- Keep the [v1 limits](../../protocol/v1/README.md) and try the simulator's 16-page cap first.
+  Sixteen maximum-size agenda pages carry 64 KiB of input. Decoded strings and containers have different costs.
+- Use PSRAM for quick navigation while awake. Persist essential offline data separately so recovery never depends on RAM retention.
+
+### Music and artwork
+
+Start M7 with [direct MPD access](../adrs/0006-direct-mpd.md). Test local artwork conversion before adding an image service to `monod`.
+Keep a bounded album index in memory when it fits. Use microSD for larger libraries and avoid loading every cover.
+
+| Illustrative working set | Bytes |
+|---|---:|
+| One packed Classic frame | 48,000 |
+| Three packed 120 × 120 thumbnails | 5,400 |
+| One packed 320 × 320 cover | 12,800 |
+| Optional 320 × 320 RGB888 conversion buffer | 307,200 |
+| Total with conversion buffer | 373,400 |
+
+These are pixel counts multiplied by storage per pixel, using the [artwork spike](packed-album-art.md) dimensions.
+The total excludes decoder workspace, source images, application state and network buffers.
+Bound source dimensions before decoding. Reuse conversion storage and discard optional artwork first under pressure.
+Fall back to the record icon without interrupting playback.
+
+### What still needs measurement
+
+Repeat a large agenda refresh, Wi-Fi reconnect and cover conversion together. Record minimum free bytes and largest free block per pool.
+Measure button latency and energy use. Repeat with failed PSRAM allocations to check cached screens and direct playback.
+Consider server-side artwork only if local conversion proves too expensive.
+
+Flash capacity is independent of working memory. Extra PSRAM cannot fix the C3 sample slot overflow.
+Compare the complete S3 binary against the actual device's application slot before flashing.
 
 ## Firmware access and recovery
 
