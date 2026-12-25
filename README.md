@@ -9,4 +9,4 @@ The goal is to check your day and choose music without reaching for your phone.
 
 The handheld stays on your home network. A local server fetches calendar and weather updates.
 
-**Status** · M1 builds verified. [M4 fixture server available](docs/development.md#run-the-fixture-server). [M2 simulator available](docs/development.md#interactive-simulator). Themes come next. [Screen mockups](docs/design.md) · [Roadmap](docs/roadmap.md) · [Developer setup](docs/development.md)
+**Status** · M1 builds verified. [M4 fixture server available](docs/development.md#run-the-fixture-server). [M2 simulator available](docs/development.md#interactive-simulator). [M3 themes available](docs/design/simulator.png). Simulator integration comes next. [Screen mockups](docs/design.md) · [Roadmap](docs/roadmap.md) · [Developer setup](docs/development.md)

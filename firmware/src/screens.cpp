@@ -1,7 +1,9 @@
 #include "frame.h"
 #include "navigation.h"
+#include "fonts/themes.h"
 
 #include <FreeInkUIDisplayTarget.h>
+#include <cstdlib>
 #include <cstring>
 #include <iterator>
 
@@ -9,106 +11,255 @@ namespace mono {
 namespace {
 using namespace freeink::ui;
 
-struct Hour { const char* time; const char* condition; const char* temperature; const char* rain; };
+enum class Icon { Sun, Cloud, Rain, Drop, Sunset, Moon };
+struct Hour { const char* time; Icon icon; const char* temperature; const char* rain; };
 constexpr Hour forecast[] = {
-    {"09:00", "Sunny", "16 C", "0%"},
-    {"10:00", "Sunny", "17 C", "0%"},
-    {"11:00", "Cloudy", "18 C", "10%"},
-    {"12:00", "Cloudy", "19 C", "20%"},
-    {"13:00", "Showers", "19 C", "60%"},
-    {"14:00", "Showers", "18 C", "50%"},
-    {"15:00", "Cloudy", "18 C", "20%"},
-    {"16:00", "Sunny", "17 C", "0%"},
-    {"17:00", "Sunny", "16 C", "0%"},
-    {"18:00", "Clear", "14 C", "0%"},
+    {"09:00", Icon::Sun, "16°", "0%"},
+    {"10:00", Icon::Sun, "17°", "0%"},
+    {"11:00", Icon::Cloud, "18°", "10%"},
+    {"12:00", Icon::Cloud, "19°", "20%"},
+    {"13:00", Icon::Rain, "19°", "60%"},
+    {"14:00", Icon::Rain, "18°", "50%"},
+    {"15:00", Icon::Cloud, "18°", "20%"},
+    {"16:00", Icon::Sun, "17°", "0%"},
+    {"17:00", Icon::Sun, "16°", "0%"},
+    {"18:00", Icon::Moon, "14°", "0%"},
 };
-constexpr const char* events[] = {
-    "All day         Book fair", "09:30           Studio meeting", "10:30           Coffee with Ana",
-    "11:15           Design review", "12:30           Lunch", "14:00           Workshop",
-    "16:00           Piano lesson", "18:30           Dinner",
+struct Event { const char* time; const char* title; };
+constexpr Event events[] = {
+    {"All day", "Book fair"}, {"09:00", "Studio meeting"}, {"10:30", "Coffee with Ana"},
+    {"11:15", "Reunião de planeamento em São João da Madeira"},
+    {"12:30", "Lunch"}, {"14:00", "Workshop"}, {"16:00", "Piano lesson"}, {"18:30", "Dinner"},
 };
+constexpr int active = 1;
 struct Album { const char* title; const char* artist; const char* track; };
 constexpr Album albums[] = {
     {"Low Tide", "Clara Vale", "Harbour Lights"}, {"Night Bus", "North Loop", "Last Stop"},
     {"Garden Radio", "Mira", "Sunflowers"}, {"Air Mail", "Silver Pine", "Paper Wings"},
-    {"Still Water", "Dune Club", "Salt Lake"}, {"Daybreak", "Nuno Luz", "First Train"},
+    {"Água e Luz", "Inês Silva", "Coração"},
+    {"Daybreak", "Nuno Luz", "The First Train Across the River at Dawn"},
 };
 static_assert(std::size(forecast) == weatherCount && std::size(events) == agendaCount);
 static_assert(std::size(albums) == albumCount);
 
-void label(DisplayTarget& target, int y, const char* value, bool bold = false, int x = 32, int w = 464) {
-    TextStyle style;
-    style.bold = bold;
-    target.text({int16_t(x), int16_t(y), int16_t(w), 40}, value, style);
+enum Font : FontId { Small, Body, Title, Clock };
+using Align = TextAlign;
+
+Rect box(int x, int y, int w, int h) {
+    return {int16_t(x), int16_t(y), int16_t(w), int16_t(h)};
 }
 
-void moon(DisplayTarget& target) {
-    for (int16_t y = -14; y <= 14; ++y) {
-        for (int16_t x = -14; x <= 14; ++x) {
-            if (x*x + y*y <= 196 && (x-7)*(x-7) + (y+5)*(y+5) > 169) {
-                target.fill({int16_t(480+x), int16_t(49+y), 1, 1}, Paint::solid(Color::Black));
+// Icons use coordinates from -50 to 50. Retro samples them on a coarser grid.
+bool ink(Icon icon, int x, int y) {
+    const int a = std::abs(x), b = std::abs(y);
+    const int r = x*x + y*y;
+    switch (icon) {
+    case Icon::Sun:
+    case Icon::Sunset:
+        if (icon == Icon::Sunset && y >= 0) return y < 8 || (y >= 16 && y < 23 && a < 36);
+        return (r >= 20*20 && r <= 27*27) ||
+               (r >= 33*33 && (a <= 3 || b <= 3 || std::abs(a-b) <= 4) && r <= 50*50);
+    case Icon::Moon:
+        return r < 48*48 && (x-21)*(x-21) + (y+15)*(y+15) > 42*42;
+    case Icon::Drop:
+        if (y < 0) return std::abs(2*a - y - 53) <= 7 && y > -48;
+        return x*x + (y-13)*(y-13) <= 33*33 && x*x + (y-13)*(y-13) >= 25*25;
+    case Icon::Rain:
+        if (y > 17) {
+            const int dx = std::abs(x + (y-30)/3);
+            return y < 46 && (dx <= 4 || std::abs(dx-25) <= 4);
+        }
+        [[fallthrough]];
+    case Icon::Cloud: {
+        const int v = y + (icon == Icon::Rain ? 10 : 0);
+        auto cloud = [&](int inset) {
+            return (a <= 26 && v >= 0 && v <= 22-inset) ||
+                   (a-26)*(a-26) + v*v <= (22-inset)*(22-inset) ||
+                   x*x + (v+12)*(v+12) <= (26-inset)*(26-inset);
+        };
+        return cloud(0) && !cloud(8);
+    }
+    }
+    return false;
+}
+
+class ScreenPainter {
+public:
+    ScreenPainter(uint8_t* frame, Theme theme)
+        : target(frame, height, width, stride, Orientation::Portrait), retro(theme == Theme::Retro) {
+        target.setFont(Small, retro ? fonts::retroSmall : fonts::swissSmall);
+        target.setFont(Body, retro ? fonts::retroBody : fonts::swissBody);
+        target.setFont(Title, retro ? fonts::retroTitle : fonts::swissTitle);
+        target.setFont(Clock, retro ? fonts::retroClock : fonts::swissClock);
+    }
+
+    void paint(const View& view);
+
+private:
+    DisplayTarget target;
+    const bool retro;
+
+    void fill(Rect area, bool white = false) {
+        target.fill(area, Paint::solid(white ? Color::White : Color::Black));
+    }
+
+    void rule(int y) { fill(box(24, y, 480, retro ? 5 : 2)); }
+
+    void text(Rect area, const char* value, Font font, Align align = Align::Left,
+              bool white = false, uint8_t lines = 1) {
+        TextStyle style;
+        style.font = font;
+        style.align = align;
+        style.color = white ? Color::White : Color::Black;
+        style.maxLines = lines;
+        const auto clip = target.clipRect();
+        target.setClipRect(area);
+        target.text(area, value, style);
+        target.setClipRect(clip);
+    }
+
+    void icon(Icon shape, int cx, int cy, int size, bool white = false) {
+        const int step = retro ? size / 20 + 1 : 1;
+        for (int y = 0; y < size; y += step) {
+            for (int x = 0; x < size; x += step) {
+                if (ink(shape, (2*x+step)*50/size-50, (2*y+step)*50/size-50)) {
+                    fill(box(cx-size/2+x, cy-size/2+y, step, step), white);
+                }
             }
         }
     }
-}
+
+    void header(const char* title, bool asleep);
+    void today();
+    void list(const View& view);
+    void music(int suggestions);
+    void playing(const Album& album, bool paused);
+};
+
+void ScreenPainter::header(const char* title, bool asleep) {
+    if (retro) fill(box(16, 20, 496, 64));
+    text(box(26, 20, 362, 64), title, retro ? Body : Title, Align::Left, retro);
+    if (asleep) icon(Icon::Moon, 405, 52, 32, retro);
+    fill(box(434, 34, 64, 36), retro);
+    fill(box(498, 44, 6, 16), retro);
+    fill(box(438, 38, 56, 28), !retro);
+    for (int i = 0; i < 4; ++i) fill(box(441 + 13*i, 41, 10, 22), retro);
 }
 
-void drawView(uint8_t* frame, const View& view) {
-    std::memset(frame, 0xff, frameBytes);
-    DisplayTarget target(frame, height, width, stride, Orientation::Portrait);
-    constexpr const char* titles[] = {"TODAY", "WEATHER", "AGENDA", "MUSIC", "NOW PLAYING"};
-    label(target, 32, titles[static_cast<int>(view.screen)], true);
-    target.fill({32, 90, 464, 3}, Paint::solid(Color::Black));
-    if (view.asleep) moon(target);
+void ScreenPainter::today() {
+    text(box(20, 83, 488, 184), forecast[0].time, Clock, Align::Center);
+    rule(270);
+    text(box(26, 282, 120, 52), "NOW", Body);
+    text(box(172, 282, 332, 52), "09:00 - 10:00", Body, Align::Right);
+    if (retro) fill(box(24, 340, 480, 66));
+    text(box(retro ? 32 : 24, 340, 468, 66), events[active].title, Title, Align::Left, retro);
+    text(box(26, 410, 476, 48), "São João", Body);
+    rule(473);
+    icon(forecast[0].icon, 114, 582, 156);
+    text(box(236, 486, 268, 70), forecast[0].temperature, Title);
+    text(box(236, 554, 268, 55), "Lisbon", Body);
+    text(box(236, 611, 268, 55), "12° / 19°", Body);
+    rule(687);
+    icon(Icon::Drop, 48, 737, 52);
+    text(box(92, 705, 150, 64), "60%", Body);
+    icon(Icon::Sunset, 320, 747, 80);
+    text(box(368, 705, 136, 64), "18:12", Body, Align::Right);
+}
 
+void ScreenPainter::list(const View& view) {
+    const bool weather = view.screen == Screen::Weather;
+    text(box(26, 102, 260, 48), weather ? "Lisbon" : "Thu 24 Dec", Small);
+    const int count = weather ? weatherCount : agendaCount;
+    for (int i = 0; i < count; ++i) {
+        fill(box(504-18*(count-i), 126, 12, i >= view.offset && i < view.offset+rows ? 10 : 2));
+    }
+    for (int i = 0; i < rows; ++i) {
+        const int index = view.offset + i;
+        const int y = 166 + 120*i;
+        rule(y);
+        if (weather) {
+            const auto& hour = forecast[index];
+            text(box(26, y+6, 126, 114), hour.time, Body);
+            icon(hour.icon, 210, y+62, 68);
+            text(box(268, y+6, 100, 114), hour.temperature, Body, Align::Right);
+            text(box(392, y+6, 112, 114), hour.rain, Small, Align::Right);
+        } else {
+            const auto& event = events[index];
+            const bool now = index == active;
+            if (now && retro) fill(box(24, y, 480, 120));
+            if (now && !retro) fill(box(24, y+16, 7, 88));
+            text(box(42, y+5, 120, now ? 68 : 114), event.time, Small, Align::Left, now && retro);
+            if (now) text(box(42, y+61, 110, 42), "NOW", Small, Align::Left, retro);
+            text(box(184, y+6, 310, 112), event.title, Body, Align::Left, now && retro, 2);
+        }
+    }
+    rule(766);
+}
+
+void ScreenPainter::music(int suggestions) {
+    for (int i = 0; i < 3; ++i) {
+        const auto& album = albums[3*suggestions + i];
+        const char number[] = {char('1' + i), 0};
+        const int y = 110 + 194*i;
+        rule(y);
+        if (retro) fill(box(24, y+60, 64, 74));
+        text(box(24, y+60, 64, 74), number, Title, Align::Center, retro);
+        text(box(110, y+34, 394, 72), album.title, Title);
+        text(box(110, y+107, 394, 54), album.artist, Body);
+        text(box(132*i, 700, 132, 82), number, Body, Align::Center);
+    }
+    text(box(396, 700, 120, 82), "Redraw", Small, Align::Center);
+    rule(692);
+}
+
+void ScreenPainter::playing(const Album& album, bool paused) {
+    // The record is placeholder artwork. Draw directly into the packed frame.
+    auto disc = [&](int radius, bool white, bool quadrants = false) {
+        int x = 0;
+        for (int y = radius; y >= 0; --y) {
+            while ((x+1)*(x+1) + y*y <= radius*radius) ++x;
+            const int start = quadrants ? 0 : -x;
+            fill(box(264+start, 270+y, x-start+1, 1), white);
+            fill(box(264-x, 270-y, x-start+1, 1), white);
+        }
+    };
+    disc(158, false);
+    for (int radius = 146; radius >= 86; radius -= 15) {
+        disc(radius, true, true);
+        disc(radius-3, false, true);
+    }
+    disc(50, true);
+    disc(7, false);
+    const auto align = retro ? Align::Center : Align::Left;
+    if (retro) fill(box(24, 455, 480, 74));
+    text(box(30, 455, 468, 74), album.track, Title, align, retro);
+    text(box(30, 538, 468, 62), album.artist, Body, align);
+    text(box(30, 609, 468, 50), album.title, Small, align);
+    rule(692);
+    if (paused) {
+        for (int i = 0; i < 34; ++i) fill(box(48+i, 719+i/2, 1, 38-i));
+    } else {
+        fill(box(49, 719, 12, 38));
+        fill(box(71, 719, 12, 38));
+    }
+    text(box(396, 700, 120, 82), "Albums", Small, Align::Center);
+}
+
+void ScreenPainter::paint(const View& view) {
+    constexpr const char* titles[] = {"Thu 24 Dec", "Weather", "Agenda", "Music", "Now playing"};
+    header(titles[static_cast<int>(view.screen)], view.asleep);
     switch (view.screen) {
-    case Screen::Today:
-        label(target, 138, "Lisbon    /    09:00");
-        label(target, 240, "UP NEXT", true);
-        label(target, 300, events[1]);
-        target.fill({32, 405, 464, 1}, Paint::solid(Color::Black));
-        label(target, 460, "Sunny     16 C", true);
-        label(target, 530, "12 to 19 C     /     Rain 60%");
-        label(target, 600, "Sunset at 18:12");
-        break;
+    case Screen::Today: today(); break;
     case Screen::Weather:
-    case Screen::Agenda:
-        for (int i = 0; i < rows; ++i) {
-            const int index = view.offset + i;
-            const int y = 145 + i * 120;
-            if (view.screen == Screen::Weather) {
-                const auto& hour = forecast[index];
-                label(target, y, hour.time, false, 32, 96);
-                label(target, y, hour.condition, false, 148, 150);
-                label(target, y, hour.temperature, false, 310, 90);
-                label(target, y, hour.rain, false, 420, 76);
-            } else {
-                label(target, y, events[index]);
-            }
-            target.fill({32, int16_t(217 + i * 120), 464, 1}, Paint::solid(Color::Black));
-        }
-        break;
-    case Screen::Music:
-        for (int i = 0; i < 3; ++i) {
-            const auto& album = albums[3 * view.suggestions + i];
-            const char number[] = {char('1' + i), 0};
-            label(target, 157 + 180 * i, number, true);
-            label(target, 157 + 180 * i, album.title, true, 96, 400);
-            label(target, 207 + 180 * i, album.artist, false, 96, 400);
-            label(target, 723, number, true, i * 132 + 58, 60);
-        }
-        label(target, 723, "Redraw", true, 410, 118);
-        break;
-    case Screen::NowPlaying: {
-        const auto& album = albums[view.album];
-        label(target, 180, view.paused ? "PAUSED" : "PLAYING");
-        label(target, 290, album.track, true);
-        label(target, 355, album.artist);
-        label(target, 420, album.title);
-        label(target, 723, view.paused ? "Resume" : "Pause", true, 16, 120);
-        label(target, 723, "Albums", true, 410, 118);
-        break;
+    case Screen::Agenda: list(view); break;
+    case Screen::Music: music(view.suggestions); break;
+    case Screen::NowPlaying: playing(albums[view.album], view.paused); break;
     }
-    }
+}
+}
+
+void drawView(uint8_t* frame, const View& view, Theme theme) {
+    std::memset(frame, 0xff, frameBytes);
+    ScreenPainter(frame, theme).paint(view);
 }
 }

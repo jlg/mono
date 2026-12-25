@@ -8,7 +8,8 @@ The [spikes](spikes/README.md) established feasibility. The [v1 contract](../pro
 **M1 complete.** All three [build checks](development.md#firmware-builds) passed against the pinned dependencies.
 **M4 complete.** The [fixture server](development.md#run-the-fixture-server) is ready for simulator integration.
 **M2 complete.** The [interactive simulator](development.md#interactive-simulator) supports navigation, delayed refresh, sleep and wake.
-**Next is M3.** Render all five screens in Swiss and Retro.
+**M3 complete.** [Swiss and Retro](design/simulator.png) render all five screens, including long titles and accented text.
+**Next is M5.** Connect the simulator to the local fixture server and test outages.
 
 | Milestone | Done when |
 |---|---|

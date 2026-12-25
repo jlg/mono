@@ -54,7 +54,8 @@ For individual checks, run these commands from the repository root.
 .venv/bin/python -m platformio test -d firmware -e native
 SDL_VIDEODRIVER=dummy .venv/bin/python -m platformio test -d firmware -e desktop
 .venv/bin/python -m platformio run -d firmware -e desktop
-SDL_VIDEODRIVER=dummy firmware/.pio/build/desktop/program --once
+SDL_VIDEODRIVER=dummy firmware/.pio/build/desktop/program --once --theme swiss
+SDL_VIDEODRIVER=dummy firmware/.pio/build/desktop/program --once --theme retro
 .venv/bin/python -m platformio run -d firmware -e xteink-x3 -j 4
 build=firmware/.pio/build/xteink-x3
 .venv/bin/python tools/check_firmware_size.py "$build/firmware.bin" "$build/partitions.bin"
@@ -66,8 +67,11 @@ Run the desktop program from the repository root. Add a delay to simulate slow e
 
 ```sh
 firmware/.pio/build/desktop/program
-firmware/.pio/build/desktop/program --refresh-ms 2000
+firmware/.pio/build/desktop/program --theme retro --refresh-ms 2000
 ```
+
+Swiss is the default. Use `--theme swiss` or `--theme retro` to preview either theme.
+This desktop option leaves device settings unchanged. [Compare all ten renders](design/simulator.png).
 
 | Key | Action |
 |---|---|
@@ -88,12 +92,30 @@ With a two-second delay, press Space, Up, Up about 150 ms apart. Music should ap
 Press F1 and wait for the moon. Space should remove it without leaving Music.
 Press F2 and wait for Today. With a delay, wait for visible labels before selecting an album.
 
+Check the long Portuguese appointment in Agenda. On Music, press 4 then 3 for a long track title.
+Press 1 to pause and check the play icon. Repeat with both themes.
+
 The headless `--once` check draws Today and exits.
 Native tests replay the [navigation cases](spikes/navigation-under-refresh.md) across four simulated display delays.
 SDL tests verify keyboard input and window restoration during transfers.
 
 **Build only. Do not flash.** The generic ESP32-C3 board uses Arduino's `default.csv` test layout.
 Confirm the actual X3 controller, backup, recovery and partitions during M9.
+
+### Regenerate theme fonts
+
+Normal builds use the checked-in [bitmap fonts](../firmware/src/fonts/themes.h).
+Only font changes require [the generator](../tools/build_fonts.py).
+It accepts the directory containing DejaVu Sans Bold and DejaVu Sans Mono Bold.
+It overwrites `firmware/src/fonts/themes.h` and fails if a bitmap exceeds FreeInkUI's offset limit.
+
+The checked-in output used DejaVu 2.37, Pillow 9.0.1 and FreeType 2.11.1 on Linux Mint 21.3.
+Rasterization can vary with library versions. Keep the [font notice](../firmware/src/fonts/LICENSE.txt) with derived fonts.
+
+```sh
+python3 tools/build_fonts.py /usr/share/fonts/truetype/dejavu
+tools/check_firmware.sh
+```
 
 ### M1 baseline
 

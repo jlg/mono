@@ -28,9 +28,9 @@ static void key(SDL_Keycode code, bool repeat = false) {
     TEST_ASSERT_EQUAL_INT(1, SDL_PushEvent(&event));
 }
 
-static bool matches(const View& view) {
+static bool matches(const View& view, Theme theme = Theme::Swiss) {
     static uint8_t expected[frameBytes];
-    drawView(expected, view);
+    drawView(expected, view, theme);
     auto* surface = SDL_GetWindowSurface(window);
     if (!surface || surface->format->BytesPerPixel != 4) return false;
     const auto* pixels = static_cast<const Uint32*>(surface->pixels);
@@ -78,7 +78,8 @@ void test_slow_refresh_finishes_at_latest_destination() {
     TEST_ASSERT_TRUE(matches(nav.view()));
 }
 
-void test_keyboard_playback_and_wake() {
+void playbackAndWake(Theme theme) {
+    TEST_ASSERT_TRUE(showInitialView(window, View{}, theme));
     Navigation nav;
     key(SDLK_SPACE);
     key(SDLK_SPACE, true);
@@ -91,13 +92,21 @@ void test_keyboard_playback_and_wake() {
     key(SDLK_SPACE);
     key(SDLK_p);
     key(SDLK_ESCAPE);
-    TEST_ASSERT_TRUE(runEventLoop(window, nav, 0));
+    TEST_ASSERT_TRUE(runEventLoop(window, nav, 0, theme));
     TEST_ASSERT_TRUE(nav.poweredOff());
     TEST_ASSERT_FALSE(nav.view().asleep);
     TEST_ASSERT_TRUE(nav.view().screen == Screen::NowPlaying);
     TEST_ASSERT_TRUE(nav.view().paused);
     TEST_ASSERT_EQUAL(5, nav.view().album);
-    TEST_ASSERT_TRUE(matches(nav.view()));
+    TEST_ASSERT_TRUE(matches(nav.view(), theme));
+}
+
+void test_keyboard_playback_and_wake() {
+    playbackAndWake(Theme::Swiss);
+}
+
+void test_retro_playback_and_wake() {
+    playbackAndWake(Theme::Retro);
 }
 
 void test_morning_before_idle_reset() {
@@ -119,6 +128,7 @@ int main() {
     RUN_TEST(test_exposure_preserves_visible_frame_during_slow_refresh);
     RUN_TEST(test_slow_refresh_finishes_at_latest_destination);
     RUN_TEST(test_keyboard_playback_and_wake);
+    RUN_TEST(test_retro_playback_and_wake);
     RUN_TEST(test_morning_before_idle_reset);
     return UNITY_END();
 }

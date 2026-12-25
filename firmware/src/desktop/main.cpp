@@ -42,13 +42,13 @@ uint64_t morningCount(uint64_t ms) {
 }
 }
 
-bool showInitialView(SDL_Window* window, const View& view) {
-    drawView(frame, view);
+bool showInitialView(SDL_Window* window, const View& view, Theme theme) {
+    drawView(frame, view, theme);
     expand();
     return present(window);
 }
 
-bool runEventLoop(SDL_Window* window, Navigation& nav, uint32_t refreshMs) {
+bool runEventLoop(SDL_Window* window, Navigation& nav, uint32_t refreshMs, Theme theme) {
     Refresh transfer;
     const auto start = SDL_GetTicks64();
     uint64_t advance = 0, due = 0, mornings = 0;
@@ -85,7 +85,7 @@ bool runEventLoop(SDL_Window* window, Navigation& nav, uint32_t refreshMs) {
         case SDLK_p: press(Button::LongPower); break;
         }
         if (transfer.begin(nav.view())) {
-            drawView(frame, nav.view());
+            drawView(frame, nav.view(), theme);
             due = now + refreshMs;
             if (!refreshMs) {
                 transfer.finish();
@@ -99,6 +99,7 @@ bool runEventLoop(SDL_Window* window, Navigation& nav, uint32_t refreshMs) {
 
 #ifndef PIO_UNIT_TESTING
 int main(int argc, char** argv) {
+    Theme theme = Theme::Swiss;
     bool once = false;
     uint32_t refreshMs = 0;
     for (int i = 1; i < argc; ++i) {
@@ -106,13 +107,23 @@ int main(int argc, char** argv) {
             once = true;
             continue;
         }
-        if (std::strcmp(argv[i], "--refresh-ms") == 0 && i + 1 < argc) {
+        if (std::strcmp(argv[i], "--theme") == 0 && i + 1 < argc) {
+            const char* value = argv[++i];
+            if (std::strcmp(value, "swiss") == 0) {
+                theme = Theme::Swiss;
+                continue;
+            }
+            if (std::strcmp(value, "retro") == 0) {
+                theme = Theme::Retro;
+                continue;
+            }
+        } else if (std::strcmp(argv[i], "--refresh-ms") == 0 && i + 1 < argc) {
             const char* value = argv[++i];
             const auto* end = value + std::strlen(value);
             auto result = std::from_chars(value, end, refreshMs);
             if (result.ec == std::errc{} && result.ptr == end) continue;
         }
-        std::fprintf(stderr, "Usage: %s [--once] [--refresh-ms N]\n", argv[0]);
+        std::fprintf(stderr, "Usage: %s [--once] [--theme swiss|retro] [--refresh-ms N]\n", argv[0]);
         return 2;
     }
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
@@ -122,8 +133,8 @@ int main(int argc, char** argv) {
     auto* window = SDL_CreateWindow("mono", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                     mono::width, mono::height, 0);
     Navigation nav;
-    const bool ok = window && showInitialView(window, nav.view()) &&
-                    (once || runEventLoop(window, nav, refreshMs));
+    const bool ok = window && showInitialView(window, nav.view(), theme) &&
+                    (once || runEventLoop(window, nav, refreshMs, theme));
     if (!ok) {
         std::fprintf(stderr, "SDL display failed: %s\n", SDL_GetError());
     }

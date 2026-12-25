@@ -52,6 +52,9 @@ These mockups show Today above Now Playing. The record represents placeholder ar
 | Bold sans-serif type, fine rules, outline icons | Pixel lettering, inverted highlights, heavier rules |
 | ![Swiss dashboard and player](design/swiss.png) | ![Retro dashboard and player](design/retro.png) |
 
+[Compare the simulator screens](design/simulator.png) with Swiss above Retro.
+Each row shows Today, Weather, Agenda, Music and Now Playing.
+
 ### Navigation and sleep
 
 | Trigger | Result |
