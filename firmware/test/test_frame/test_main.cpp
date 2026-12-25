@@ -33,13 +33,17 @@ namespace {
 using namespace mono;
 uint8_t reference[frameBytes];
 
-bool hasInk(int x, int y, int w, int h) {
+bool hasPixel(int x, int y, int w, int h, bool white) {
     for (int row = y; row < y+h; ++row) {
         for (int col = x; col < x+w; ++col) {
-            if (!isWhite(frame, col, row)) return true;
+            if (isWhite(frame, col, row) == white) return true;
         }
     }
     return false;
+}
+
+bool hasInk(int x, int y, int w, int h) {
+    return hasPixel(x, y, w, h, false);
 }
 
 void test_all_screens_and_sleep_overlay() {
@@ -104,7 +108,9 @@ void test_long_titles_stay_in_their_rows() {
         drawView(reference, view, theme);
         view.album = 5;
         drawView(frame, view, theme);
-        TEST_ASSERT_TRUE(hasInk(30, 455, 468, 74));
+        const bool whiteTitle = theme == Theme::Retro;
+        TEST_ASSERT_TRUE(hasPixel(30, 455, 468, 74, whiteTitle));
+        TEST_ASSERT_TRUE(hasPixel(30, 455, 468, 74, !whiteTitle));
         TEST_ASSERT_FALSE(hasInk(24, 529, 480, 9));
         TEST_ASSERT_FALSE(hasInk(24, 660, 480, 30));
         for (int x = 0; x < width; ++x) {
