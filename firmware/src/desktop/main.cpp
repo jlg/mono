@@ -1,6 +1,4 @@
 #include "client.h"
-#include "frame.h"
-#include "refresh.h"
 #include "simulator.h"
 
 #include <charconv>
@@ -16,7 +14,7 @@ using namespace mono;
 uint32_t pixels[height][width];
 uint8_t frame[frameBytes];
 
-void expand() {
+void expand(const uint8_t* frame) {
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             pixels[y][x] = isWhite(frame, x, y) ? 0xffffffff : 0xff000000;
@@ -37,72 +35,58 @@ bool present(SDL_Window* window) {
     return result == 0 && SDL_UpdateWindowSurface(window) == 0;
 }
 
-constexpr uint64_t hour = 3600000;
-constexpr uint64_t day = 24 * hour;
-// The synthetic local clock starts at 09:00. Its first 06:00 is 21 hours later.
-uint64_t morningCount(uint64_t ms) {
-    return (ms + 3 * hour) / day;
+std::optional<Button> buttonFor(SDL_Keycode key) {
+    switch (key) {
+    case SDLK_SPACE: return Button::Power;
+    case SDLK_UP: return Button::Up;
+    case SDLK_DOWN: return Button::Down;
+    case SDLK_1: return Button::First;
+    case SDLK_2: return Button::Second;
+    case SDLK_3: return Button::Third;
+    case SDLK_4: return Button::Fourth;
+    case SDLK_p: return Button::LongPower;
+    default: return {};
+    }
 }
 }
 
-bool showInitialView(SDL_Window* window, const View& view, Theme theme, const Cache* data) {
-    drawView(frame, view, theme, data);
-    expand();
+bool presentFrame(SDL_Window* window, const uint8_t* frame) {
+    expand(frame);
     return present(window);
 }
 
-bool runEventLoop(SDL_Window* window, Navigation& nav, uint32_t refreshMs, Theme theme, Sync* sync) {
-    Refresh transfer;
+bool startDisplay(SDL_Window* window, Application& app, Theme theme) {
+    return app.beginFrame(frame, theme) && presentFrame(window, frame) && app.finishFrame();
+}
+
+bool runEventLoop(SDL_Window* window, Application& app, uint32_t refreshMs, Theme theme) {
     const auto start = SDL_GetTicks64();
-    uint64_t advance = 0, due = 0, previous = 0;
-    while (!nav.poweredOff()) {
+    uint64_t advance = 0, due = 0;
+    while (!app.poweredOff()) {
         SDL_Event event{};
         const bool received = SDL_WaitEventTimeout(&event, 16);
         const auto key = received && event.type == SDL_KEYDOWN && !event.key.repeat
                              ? event.key.keysym.sym : SDLK_UNKNOWN;
         if (key == SDLK_ESCAPE || (received && event.type == SDL_QUIT)) return true;
         if (key == SDLK_F1) advance += 600000;
-        if (key == SDLK_F2) advance += hour;
-        const bool synced = sync && !sync->data.date.empty();
+        if (key == SDLK_F2) advance += 3600000;
         auto now = SDL_GetTicks64() - start + advance;
         if (key == SDLK_F3) {
-            auto jump = synced ? sync->data.untilMorning(now) : day - (now + 3*hour) % day;
+            const auto jump = app.untilMorning(now);
             advance += jump;
             now += jump;
         }
-        bool morning = synced ? sync->data.untilMorning(previous) <= now - previous :
-                                morningCount(now) != morningCount(previous);
-        nav.tick(now, morning);
-        previous = now;
-
-        if (now >= due && transfer.finish()) {
-            expand();
-            if (!present(window)) return false;
+        if (now >= due && app.finishFrame()) {
+            if (!presentFrame(window, frame)) return false;
         } else if (received && event.type == SDL_WINDOWEVENT &&
                    event.window.event == SDL_WINDOWEVENT_EXPOSED && !present(window)) {
             return false;
         }
 
-        const auto press = [&](Button button) { nav.press(button, now, transfer.shown()); };
-        switch (key) {
-        case SDLK_SPACE: press(Button::Power); break;
-        case SDLK_UP: press(Button::Up); break;
-        case SDLK_DOWN: press(Button::Down); break;
-        case SDLK_1: press(Button::First); break;
-        case SDLK_2: press(Button::Second); break;
-        case SDLK_3: press(Button::Third); break;
-        case SDLK_4: press(Button::Fourth); break;
-        case SDLK_p: press(Button::LongPower); break;
-        }
-        if (sync) sync->poll(nav, now, key == SDLK_r);
-        if (transfer.begin(nav.view())) {
-            drawView(frame, nav.view(), theme, sync ? &sync->data : nullptr);
+        app.update(now, buttonFor(key), key == SDLK_r);
+        if (app.beginFrame(frame, theme)) {
             due = now + refreshMs;
-            if (!refreshMs) {
-                transfer.finish();
-                expand();
-                if (!present(window)) return false;
-            }
+            if (!refreshMs && app.finishFrame() && !presentFrame(window, frame)) return false;
         }
     }
     return true;
@@ -158,15 +142,15 @@ int main(int argc, char** argv) {
     }
     auto* window = SDL_CreateWindow("mono", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                     mono::width, mono::height, 0);
-    Navigation nav;
+    Application app(sync.get());
     if (once && sync) {
         do {
-            sync->poll(nav, SDL_GetTicks64());
+            app.update(SDL_GetTicks64());
             SDL_Delay(5);
         } while (sync->busy());
     }
-    const bool ok = window && showInitialView(window, nav.view(), theme, sync ? &sync->data : nullptr) &&
-                    (once || runEventLoop(window, nav, refreshMs, theme, sync.get()));
+    const bool ok = window && startDisplay(window, app, theme) &&
+                    (once || runEventLoop(window, app, refreshMs, theme));
     if (!ok) {
         std::fprintf(stderr, "SDL display failed: %s\n", SDL_GetError());
     }

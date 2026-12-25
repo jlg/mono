@@ -116,6 +116,12 @@ Share navigation, themes, rendering and protocol logic across targets.
 Isolate display, input, storage, network, clock and power behind small interfaces.
 Keep Arduino, FreeInk hardware drivers and SDL2 inside platform adapters.
 
+The shared [application](../firmware/src/application.h) accepts elapsed milliseconds, logical buttons and manual refresh requests.
+The adapter supplies one monotonic timeline and reports completed transfers before dispatching input.
+Call `beginFrame` after updates. A true result starts a transfer.
+Keep the frame unchanged until the adapter calls `finishFrame`. The next draw uses the latest destination.
+SDL2 handles time jumps, simulated delays and window exposure.
+
 Use one packed frame on the Classic and simulator.
 The native 800 × 480 buffer uses 100 bytes per row and **48,000 bytes** total.
 Prefer drawing directly into the driver's buffer. Account for the panel's landscape orientation.

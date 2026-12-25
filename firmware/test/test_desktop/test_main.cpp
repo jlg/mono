@@ -11,11 +11,16 @@ using namespace mono;
 
 static SDL_Window* window;
 
+static bool showInitialView(SDL_Window* window, const View& view, Theme theme = Theme::Swiss, const Cache* data = nullptr) {
+    static uint8_t frame[frameBytes];
+    drawView(frame, view, theme, data);
+    return presentFrame(window, frame);
+}
+
 void setUp() {
     TEST_ASSERT_EQUAL_INT(0, SDL_Init(SDL_INIT_VIDEO));
     window = SDL_CreateWindow("mono test", 0, 0, mono::width, mono::height, SDL_WINDOW_HIDDEN);
     TEST_ASSERT_NOT_NULL(window);
-    TEST_ASSERT_TRUE(showInitialView(window, View{}));
 }
 
 void tearDown() {
@@ -70,7 +75,8 @@ void test_screen_readback() {
 }
 
 void test_exposure_preserves_visible_frame_during_slow_refresh() {
-    Navigation nav;
+    Application app;
+    TEST_ASSERT_TRUE(startDisplay(window, app));
     key(SDLK_SPACE);
     key(SDLK_UP);
     key(SDLK_UP);
@@ -84,28 +90,29 @@ void test_exposure_preserves_visible_frame_during_slow_refresh() {
     TEST_ASSERT_EQUAL_INT(1, SDL_PushEvent(&event));
     key(SDLK_1);
     key(SDLK_ESCAPE);
-    TEST_ASSERT_TRUE(runEventLoop(window, nav, 2000));
-    TEST_ASSERT_TRUE(nav.view().screen == Screen::Music);
+    TEST_ASSERT_TRUE(runEventLoop(window, app, 2000));
+    TEST_ASSERT_TRUE(app.view().screen == Screen::Music);
     TEST_ASSERT_TRUE(matches(View{}));
 }
 
 void test_slow_refresh_finishes_at_latest_destination() {
-    Navigation nav;
+    Application app;
+    TEST_ASSERT_TRUE(startDisplay(window, app));
     key(SDLK_SPACE);
     key(SDLK_UP);
     key(SDLK_UP);
     key(SDLK_F1); // Finish Weather and start sleeping Music.
     key(SDLK_F1); // Finish Music without another input.
     key(SDLK_ESCAPE);
-    TEST_ASSERT_TRUE(runEventLoop(window, nav, 2000));
-    TEST_ASSERT_TRUE(nav.view().screen == Screen::Music);
-    TEST_ASSERT_TRUE(nav.view().asleep);
-    TEST_ASSERT_TRUE(matches(nav.view()));
+    TEST_ASSERT_TRUE(runEventLoop(window, app, 2000));
+    TEST_ASSERT_TRUE(app.view().screen == Screen::Music);
+    TEST_ASSERT_TRUE(app.view().asleep);
+    TEST_ASSERT_TRUE(matches(app.view()));
 }
 
 void playbackAndWake(Theme theme) {
-    TEST_ASSERT_TRUE(showInitialView(window, View{}, theme));
-    Navigation nav;
+    Application app;
+    TEST_ASSERT_TRUE(startDisplay(window, app, theme));
     key(SDLK_SPACE);
     key(SDLK_SPACE, true);
     key(SDLK_DOWN);
@@ -117,13 +124,13 @@ void playbackAndWake(Theme theme) {
     key(SDLK_SPACE);
     key(SDLK_p);
     key(SDLK_ESCAPE);
-    TEST_ASSERT_TRUE(runEventLoop(window, nav, 0, theme));
-    TEST_ASSERT_TRUE(nav.poweredOff());
-    TEST_ASSERT_FALSE(nav.view().asleep);
-    TEST_ASSERT_TRUE(nav.view().screen == Screen::NowPlaying);
-    TEST_ASSERT_TRUE(nav.view().paused);
-    TEST_ASSERT_EQUAL(5, nav.view().album);
-    TEST_ASSERT_TRUE(matches(nav.view(), theme));
+    TEST_ASSERT_TRUE(runEventLoop(window, app, 0, theme));
+    TEST_ASSERT_TRUE(app.poweredOff());
+    TEST_ASSERT_FALSE(app.view().asleep);
+    TEST_ASSERT_TRUE(app.view().screen == Screen::NowPlaying);
+    TEST_ASSERT_TRUE(app.view().paused);
+    TEST_ASSERT_EQUAL(5, app.view().album);
+    TEST_ASSERT_TRUE(matches(app.view(), theme));
 }
 
 void test_keyboard_playback_and_wake() {
@@ -135,17 +142,18 @@ void test_retro_playback_and_wake() {
 }
 
 void test_morning_before_idle_reset() {
-    Navigation nav;
+    Application app;
+    TEST_ASSERT_TRUE(startDisplay(window, app));
     for (int i = 0; i < 20; ++i) key(SDLK_F2);
     key(SDLK_F1);
     key(SDLK_SPACE);
     key(SDLK_SPACE);
     key(SDLK_F3);
     key(SDLK_ESCAPE);
-    TEST_ASSERT_TRUE(runEventLoop(window, nav, 0));
-    TEST_ASSERT_TRUE(nav.view().asleep);
-    TEST_ASSERT_TRUE(nav.view().screen == Screen::Today);
-    TEST_ASSERT_TRUE(matches(nav.view()));
+    TEST_ASSERT_TRUE(runEventLoop(window, app, 0));
+    TEST_ASSERT_TRUE(app.view().asleep);
+    TEST_ASSERT_TRUE(app.view().screen == Screen::Today);
+    TEST_ASSERT_TRUE(matches(app.view()));
 }
 
 void test_client_lifecycle() {
@@ -240,17 +248,18 @@ void test_fixture_session() {
     TEST_ASSERT_TRUE(noTrust.data.date.empty());
 
     phase("stall");
-    Navigation slow;
     Sync delayed(client);
-    delayed.poll(slow, 0);
-    delayed.poll(slow, 1);
+    Application slow(&delayed);
+    TEST_ASSERT_TRUE(startDisplay(window, slow, Theme::Retro));
+    slow.update(0);
+    slow.update(0);
     TEST_ASSERT_TRUE(delayed.busy());
     key(SDLK_SPACE);
     key(SDLK_UP);
     key(SDLK_UP);
     key(SDLK_F1);
     key(SDLK_ESCAPE);
-    TEST_ASSERT_TRUE(runEventLoop(window, slow, 0, Theme::Retro, &delayed));
+    TEST_ASSERT_TRUE(runEventLoop(window, slow, 0, Theme::Retro));
     TEST_ASSERT_TRUE(slow.view().screen == Screen::Music);
     TEST_ASSERT_TRUE(slow.view().asleep);
     TEST_ASSERT_FALSE(delayed.busy());

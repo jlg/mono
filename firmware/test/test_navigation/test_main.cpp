@@ -1,4 +1,5 @@
-#include "refresh.h"
+#include "application.h"
+#include <cstring>
 #include <initializer_list>
 #include <unity.h>
 
@@ -74,6 +75,31 @@ void test_visible_album_and_morning_reset() {
     TEST_ASSERT_TRUE(nav.view().asleep);
 }
 
+void test_frame_lifetime() {
+    static uint8_t frame[frameBytes], saved[frameBytes];
+    Application app;
+    TEST_ASSERT_TRUE(app.beginFrame(frame, Theme::Swiss));
+    TEST_ASSERT_TRUE(app.finishFrame());
+    TEST_ASSERT_FALSE(app.beginFrame(frame, Theme::Swiss));
+    app.update(0, B::Power);
+    TEST_ASSERT_TRUE(app.beginFrame(frame, Theme::Swiss));
+    std::memcpy(saved, frame, frameBytes);
+    app.update(100, B::Up);
+    app.update(200, B::Up);
+    app.update(300, B::First);
+    TEST_ASSERT_TRUE(app.view().screen == S::Music);
+    TEST_ASSERT_FALSE(app.beginFrame(frame, Theme::Swiss));
+    TEST_ASSERT_EQUAL_MEMORY(saved, frame, frameBytes);
+    TEST_ASSERT_TRUE(app.finishFrame());
+    TEST_ASSERT_TRUE(app.beginFrame(frame, Theme::Swiss));
+    TEST_ASSERT_TRUE(app.finishFrame());
+    app.update(400, B::Fourth);
+    TEST_ASSERT_TRUE(app.beginFrame(frame, Theme::Swiss));
+    app.update(500, B::Second);
+    TEST_ASSERT_EQUAL(1, app.view().album);
+    TEST_ASSERT_TRUE(app.view().screen == S::NowPlaying);
+}
+
 void test_spike_sequences_during_refresh() {
     struct Sequence {
         std::initializer_list<B> presses;
@@ -122,6 +148,7 @@ void test_spike_sequences_during_refresh() {
 
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_frame_lifetime);
     RUN_TEST(test_spike_sequences_during_refresh);
     RUN_TEST(test_navigation_window_and_scroll_limits);
     RUN_TEST(test_sleep_wake_and_idle_reset);
