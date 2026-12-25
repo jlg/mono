@@ -1,0 +1,130 @@
+#include "refresh.h"
+#include <initializer_list>
+#include <unity.h>
+
+using namespace mono;
+using B = Button;
+using S = Screen;
+void setUp() {}
+void tearDown() {}
+
+void test_navigation_window_and_scroll_limits() {
+    Navigation nav;
+    nav.press(B::Power, 0, nav.view());
+    nav.press(B::Down, 999, nav.view());
+    nav.press(B::Up, 1998, nav.view());
+    TEST_ASSERT_TRUE(nav.view().screen == S::Weather);
+    nav.press(B::Down, 2998, nav.view());
+    TEST_ASSERT_EQUAL(1, nav.view().offset);
+    for (int i = 0; i < 10; ++i) nav.press(B::Down, 3000 + i, nav.view());
+    TEST_ASSERT_EQUAL(weatherCount - rows, nav.view().offset);
+    nav.press(B::Power, 4000, nav.view());
+    TEST_ASSERT_EQUAL(0, nav.view().offset);
+    for (int i = 0; i < 10; ++i) nav.press(B::Down, 5000 + i, nav.view());
+    TEST_ASSERT_EQUAL(agendaCount - rows, nav.view().offset);
+    nav.press(B::Up, 6000, nav.view());
+    TEST_ASSERT_EQUAL(agendaCount - rows - 1, nav.view().offset);
+}
+
+void test_sleep_wake_and_idle_reset() {
+    Navigation nav;
+    nav.press(B::Power, 100, nav.view());
+    nav.press(B::Down, 1100, nav.view());
+    nav.tick(601099);
+    TEST_ASSERT_FALSE(nav.view().asleep);
+    nav.tick(601100);
+    TEST_ASSERT_TRUE(nav.view().asleep);
+    nav.press(B::Up, 602000, nav.view());
+    TEST_ASSERT_TRUE(nav.view().asleep);
+    nav.press(B::Power, 603000, nav.view());
+    TEST_ASSERT_FALSE(nav.view().asleep);
+    TEST_ASSERT_TRUE(nav.view().screen == S::Weather);
+    TEST_ASSERT_EQUAL(1, nav.view().offset);
+    nav.press(B::Down, 603001, nav.view());
+    TEST_ASSERT_EQUAL(2, nav.view().offset);
+    nav.tick(4203000);
+    TEST_ASSERT_TRUE(nav.view().screen == S::Weather);
+    nav.tick(4203001);
+    TEST_ASSERT_TRUE(nav.view().screen == S::Today);
+    TEST_ASSERT_TRUE(nav.view().asleep);
+    nav.press(B::LongPower, 4203002, nav.view());
+    TEST_ASSERT_TRUE(nav.poweredOff());
+}
+
+void test_visible_album_and_morning_reset() {
+    Navigation nav;
+    nav.press(B::Power, 0, nav.view());
+    nav.press(B::Up, 150, nav.view());
+    nav.press(B::Up, 300, nav.view());
+    auto visible = nav.view();
+    nav.press(B::Fourth, 400, visible);
+    nav.press(B::Second, 500, visible);
+    TEST_ASSERT_TRUE(nav.view().screen == S::NowPlaying);
+    TEST_ASSERT_EQUAL(1, nav.view().album);
+    nav.press(B::First, 600, nav.view());
+    TEST_ASSERT_TRUE(nav.view().paused);
+    nav.tick(600600);
+    nav.press(B::Power, 600700, nav.view());
+    TEST_ASSERT_TRUE(nav.view().screen == S::NowPlaying);
+    nav.tick(600800, true);
+    TEST_ASSERT_TRUE(nav.view().screen == S::Today);
+    TEST_ASSERT_TRUE(nav.view().paused);
+    TEST_ASSERT_EQUAL(1, nav.view().album);
+    nav.tick(1200700);
+    TEST_ASSERT_TRUE(nav.view().asleep);
+}
+
+void test_spike_sequences_during_refresh() {
+    struct Sequence {
+        std::initializer_list<B> presses;
+        int gap;
+        S expected;
+    };
+    const Sequence cases[] = {
+        {{B::Power, B::Up, B::Up}, 150, S::Music},
+        {{B::Power, B::Power, B::Power}, 150, S::Music},
+        {{B::Power, B::Down, B::Down}, 999, S::Music},
+        {{B::Power, B::Up}, 1000, S::Weather},
+        {{B::Power, B::Power, B::Power, B::Up}, 999, S::Agenda},
+    };
+    for (int delay : {200, 500, 1000, 2000}) {
+        for (const auto& sequence : cases) {
+            Navigation nav;
+            Refresh transfer;
+            int now = 0, due = 0, draws = 0;
+            auto draw = [&](int start) {
+                if (transfer.begin(nav.view())) {
+                    ++draws;
+                    due = start + delay;
+                }
+            };
+            for (auto button : sequence.presses) {
+                while (due <= now && transfer.finish()) draw(due);
+                nav.press(button, now, transfer.shown());
+                draw(now);
+                now += sequence.gap;
+            }
+            while (transfer.finish()) draw(due);
+            TEST_ASSERT_TRUE(transfer.shown().screen == sequence.expected);
+            if (sequence.gap == 150) TEST_ASSERT_EQUAL(delay == 200 ? 3 : 2, draws);
+            nav.tick(now + 600000);
+            draw(now + 600000);
+            TEST_ASSERT_TRUE(transfer.finish());
+            TEST_ASSERT_TRUE(transfer.shown().asleep);
+            nav.press(B::Power, due, transfer.shown());
+            draw(due);
+            TEST_ASSERT_TRUE(transfer.finish());
+            TEST_ASSERT_FALSE(transfer.shown().asleep);
+            TEST_ASSERT_TRUE(transfer.shown().screen == sequence.expected);
+        }
+    }
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(test_spike_sequences_during_refresh);
+    RUN_TEST(test_navigation_window_and_scroll_limits);
+    RUN_TEST(test_sleep_wake_and_idle_reset);
+    RUN_TEST(test_visible_album_and_morning_reset);
+    return UNITY_END();
+}
