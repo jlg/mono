@@ -132,7 +132,7 @@ Run it from the repository root using the Python interpreter in `.venv`.
 ```
 
 The offline check validates the [schema](../protocol/v1/schema.json), positive examples, optional fields and compact body sizes.
-It also checks that malformed fixtures fail. Use the definition name before the first dot in each filename.
+It enforces [integer encoding](../protocol/v1/README.md#integer-encoding) and checks that malformed fixtures fail. Use the definition name before the first dot in each filename.
 Keep valid fixtures under `protocol/v1/examples/` and rejected bodies under `protocol/v1/invalid/`.
 
 ## Firmware size check

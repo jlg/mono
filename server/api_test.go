@@ -219,3 +219,18 @@ func TestConcurrentRequests(t *testing.T) {
 		})
 	}
 }
+
+func TestAckIntegerNotation(t *testing.T) {
+	for _, name := range []string{"ack.decimal", "ack.exponent", "ack.fraction"} {
+		t.Run(name, func(t *testing.T) {
+			s, _ := setup(t)
+			request(t, s, ackPath, example(t, "invalid/"+name), 400)
+			if s.applied != 0 {
+				t.Fatal("applied invalid revision")
+			}
+		})
+	}
+	s, _ := setup(t)
+	request(t, s, ackPath, `{"revision":2147483647}`, 409)
+	request(t, s, ackPath, `{"revision":7,"extra":{"future":1.5}}`, 204)
+}

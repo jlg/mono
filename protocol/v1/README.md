@@ -6,6 +6,13 @@ Use the named [JSON Schema](schema.json) definition for each message, such as `#
 Enable date and date-time format checks. Ignore unknown optional fields, including nested fields.
 Change the major version for incompatible changes.
 
+## Integer encoding
+
+Encode every schema-defined integer as a plain decimal JSON number.
+Reject decimal points and exponents, even when the value is mathematically integral.
+For example, accept [7](examples/ack.json) and reject [7.0](invalid/ack.decimal.json) and [7e0](invalid/ack.exponent.json).
+Check the original number syntax during decoding. JSON Schema alone cannot enforce this rule.
+
 ## Messages and limits
 
 | Request | Success | Definition and example | Maximum body bytes |

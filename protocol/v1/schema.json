@@ -455,5 +455,5 @@
       }
     }
   },
-  "$comment": "Select the endpoint definition with #/$defs/<name> before validating a body."
+  "$comment": "Select the endpoint definition with #/$defs/<name> before validating a body. Enforce plain decimal integer notation during decoding as specified in README.md."
 }
