@@ -41,6 +41,22 @@ Never export secrets with ordinary settings.
 - Use controlled clocks, storage and provider clients to test cache expiry and calendar boundaries.
 - Exercise HTTP behaviour with `httptest`. Follow the [development checks](development.md#verification).
 
+### M4 fixture server
+
+[Run monod locally](development.md#run-the-fixture-server) with one synthetic device and a preconfigured certificate.
+The server listens on IPv4 loopback. Restart with a new key to revoke the old key.
+Settings match the [shared example](../protocol/v1/examples/settings.json). Applied revisions, snapshots and provider caches live in memory.
+
+Use the host clock in Europe/Lisbon. Generate appointments for the local day and 24 hourly forecasts.
+Refresh on demand after 15 minutes for calendar data and one hour for weather.
+Retry failed fixtures on the next request. Discard yesterday's results at local midnight.
+Stale mode seeds a successful result at startup, then simulates failed refreshes.
+Unavailable mode starts without a cached result. Empty mode simulates a successful calendar with no events.
+
+Keep up to 32 paginated snapshots for five minutes each.
+Expired or evicted cursors return HTTP 410.
+Live provider access belongs to M6. Pairing and persistent settings recovery belong to M8.
+
 ## Assumptions
 
 - The host has an accurate clock and internet access for provider updates.

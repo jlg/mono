@@ -1,0 +1,221 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+)
+
+func example(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile("../protocol/v1/" + name + ".json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func match(t *testing.T, body, name string) {
+	t.Helper()
+	var got, want any
+	if json.Unmarshal([]byte(body), &got) != nil || json.Unmarshal([]byte(example(t, "examples/"+name)), &want) != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("expected %s, got %s", name, body)
+	}
+}
+
+func setup(t *testing.T) (*server, *time.Time) {
+	t.Helper()
+	zone, err := time.LoadLocation("Europe/Lisbon")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 3, 29, 2, 5, 0, 0, zone)
+	var auth struct{ Authorization string }
+	if err := json.Unmarshal([]byte(example(t, "examples/auth")), &auth); err != nil {
+		t.Fatal(err)
+	}
+	return newServer(strings.TrimPrefix(auth.Authorization, "Bearer "), func() time.Time { return now }), &now
+}
+
+func request(t *testing.T, s *server, path, body string, status int) *httptest.ResponseRecorder {
+	t.Helper()
+	method := "GET"
+	if path == ackPath {
+		method = "POST"
+	}
+	r := httptest.NewRequest(method, path, strings.NewReader(body))
+	r.Header.Set("Authorization", "Bearer synthetic-example")
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, r)
+	if w.Code != status {
+		t.Fatalf("%s: expected %d, got %d %s", path, status, w.Code, w.Body)
+	}
+	if status >= 400 {
+		match(t, w.Body.String(), "error."+errorsByStatus[status])
+	}
+	if status == 204 && w.Body.Len() != 0 {
+		t.Fatal("unexpected response body")
+	}
+	return w
+}
+
+func TestSharedExamples(t *testing.T) {
+	s, now := setup(t)
+	match(t, request(t, s, agendaPath, "", 200).Body.String(), "agenda")
+	match(t, request(t, s, configPath, "", 200).Body.String(), "settings")
+	offline(&s.weather, *now, false)
+	s.calendar.load = func(t time.Time) (agenda, error) { return forDay(t, nil, nil), nil }
+	s.calendar.updated = time.Time{}
+	match(t, request(t, s, agendaPath, "", 200).Body.String(), "agenda.empty")
+	*now = now.Add(5 * time.Minute)
+	match(t, request(t, s, dashboardPath, "", 200).Body.String(), "dashboard.empty")
+	match(t, request(t, s, hourlyPath, "", 200).Body.String(), "hourly.unavailable")
+
+	s, now = setup(t)
+	offline(&s.calendar, *now, false)
+	match(t, request(t, s, agendaPath, "", 200).Body.String(), "agenda.unavailable")
+	request(t, s, hourlyPath, "", 200)
+	*now = now.Add(5 * time.Minute)
+	match(t, request(t, s, dashboardPath, "", 200).Body.String(), "dashboard.partial")
+
+	s, now = setup(t)
+	offline(&s.weather, localDay(*now), true)
+	request(t, s, agendaPath, "", 200)
+	*now = now.Add(5 * time.Minute)
+	match(t, request(t, s, dashboardPath, "", 200).Body.String(), "dashboard")
+}
+
+func TestConfig(t *testing.T) {
+	s, _ := setup(t)
+	tag := request(t, s, configPath, "", 200).Header().Get("ETag")
+	if tag != `"7"` {
+		t.Fatal(tag)
+	}
+	for _, headers := range [][]string{nil, {"Bearer wrong"}, {s.auth, s.auth}, {s.auth}} {
+		r := httptest.NewRequest("GET", configPath, nil)
+		r.Header["Authorization"] = headers
+		r.Header.Set("If-None-Match", tag)
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if len(headers) == 1 && headers[0] == s.auth {
+			if w.Code != 304 || w.Body.Len() != 0 || w.Header().Get("ETag") != tag {
+				t.Fatal("conditional GET failed")
+			}
+		} else {
+			if w.Code != 401 || w.Header().Get("WWW-Authenticate") != "Bearer" || w.Header().Get("ETag") != "" {
+				t.Fatal("expected authentication challenge")
+			}
+			match(t, w.Body.String(), "error.unauthorized")
+		}
+	}
+	for _, bad := range []string{example(t, "invalid/ack.zero"), "{}", `{"revision":7}{}`, `{"revision":"7"}`, `{"revision":2147483648}`, `{"revision":7}` + strings.Repeat(" ", 115)} {
+		request(t, s, ackPath, bad, 400)
+	}
+	request(t, s, ackPath, `{"revision":8}`, 409)
+	if s.applied != 0 {
+		t.Fatal("applied bad revision")
+	}
+	request(t, s, ackPath, example(t, "examples/ack"), 204)
+	s.desired.Revision++
+	request(t, s, ackPath, `{"revision":7,"extra":{"future":true}}`, 204)
+	request(t, s, ackPath, `{"revision":6}`, 204)
+	if s.applied != 7 {
+		t.Fatal("lost pending revision")
+	}
+}
+
+func TestSnapshots(t *testing.T) {
+	s, now := setup(t)
+	s.calendar.load = func(now time.Time) (agenda, error) {
+		var titles []string
+		var events []appointment
+		for i := range 19 {
+			name := fmt.Sprintf("%02d", i) + strings.Repeat("🌧<&", 40)
+			titles = append(titles, name)
+			events = append(events, appointment{name, now, now.Add(time.Hour)})
+		}
+		return forDay(now, titles, events), nil
+	}
+	path := agendaPath
+	var all []string
+	var events []appointment
+	for i := 0; i < 40; i++ {
+		w := request(t, s, path, "", 200)
+		var got struct {
+			agenda
+			Cursor string `json:"nextCursor"`
+		}
+		if json.Unmarshal(w.Body.Bytes(), &got) != nil || w.Body.Len() > 4096 || len(got.Events) > 8 || len(got.AllDay) > 8 || len(got.Events)+len(got.AllDay) == 0 {
+			t.Fatal("invalid page")
+		}
+		all = append(all, got.AllDay...)
+		events = append(events, got.Events...)
+		if got.Cursor == "" {
+			break
+		}
+		if i == 0 {
+			request(t, s, hourlyPath+"?cursor="+got.Cursor, "", 410)
+			s.calendar.value = agenda{}
+		}
+		path = agendaPath + "?cursor=" + got.Cursor
+	}
+	if len(all) != 19 || len(events) != 19 {
+		t.Fatal("incomplete snapshot")
+	}
+	for i, name := range all {
+		if len([]rune(name)) != 96 || !strings.HasPrefix(name, fmt.Sprintf("%02d", i)) || events[i].Title != name {
+			t.Fatal("title or ordering")
+		}
+	}
+	*now = now.Add(5 * time.Minute)
+	request(t, s, path, "", 410)
+	request(t, s, agendaPath+"?cursor=x&cursor=y", "", 400)
+}
+
+func TestHourly(t *testing.T) {
+	s, now := setup(t)
+	*now = time.Date(2026, 10, 25, 0, 55, 0, 0, now.Location())
+	path := hourlyPath
+	var hours []hour
+	for range 2 {
+		w := request(t, s, path, "", 200)
+		var p struct {
+			hourly
+			Cursor string `json:"nextCursor"`
+		}
+		if json.Unmarshal(w.Body.Bytes(), &p) != nil || len(p.Hours) != 12 || w.Body.Len() > 2048 {
+			t.Fatal("invalid hourly page")
+		}
+		hours = append(hours, p.Hours...)
+		path = hourlyPath + "?cursor=" + p.Cursor
+	}
+	if path != hourlyPath+"?cursor=" {
+		t.Fatal("extra continuation")
+	}
+	var shared hourly
+	if err := json.Unmarshal([]byte(example(t, "examples/hourly")), &shared); err != nil {
+		t.Fatal(err)
+	}
+	for i, h := range shared.Hours {
+		if !hours[i+1].Time.Equal(h.Time) {
+			t.Fatal("lost repeated Lisbon hour")
+		}
+	}
+}
+
+func TestConcurrentRequests(t *testing.T) {
+	s, _ := setup(t)
+	for i := range 30 {
+		t.Run(fmt.Sprint(i), func(t *testing.T) {
+			t.Parallel()
+			request(t, s, []string{dashboardPath, agendaPath, hourlyPath}[i%3], "", http.StatusOK)
+		})
+	}
+}

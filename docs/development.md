@@ -81,6 +81,36 @@ The ELF contained the shared renderer, input handler and both UC8253 and UC8279d
 This build omits production fonts, networking and storage operations.
 The [combined spike](spikes/memory-budget.md) still exceeds these slots. Runtime heap and physical device limits remain unverified.
 
+## Run the fixture server
+
+Use Go 1.27.1, OpenSSL and curl. Start at the repository root.
+Create a short-lived test certificate once. Keep the private key under the ignored `server/data/` directory.
+
+```sh
+cd server
+mkdir -p data
+openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj /CN=localhost \
+  -addext 'subjectAltName=IP:127.0.0.1' -keyout data/server.key -out data/cert.pem
+go build .
+export MONO_DEVICE_KEY="$(openssl rand -hex 32)"
+./monod &
+server_pid=$!
+```
+
+Use the same shell after startup. Pass the device key through standard input.
+
+```sh
+printf 'Authorization: Bearer %s\n' "$MONO_DEVICE_KEY" | \
+  curl --fail --cacert data/cert.pem --header @- https://127.0.0.1:8443/api/v1/dashboard
+kill "$server_pid"
+unset MONO_DEVICE_KEY
+```
+
+Both providers default to `fresh`. For a partial outage, add `-calendar unavailable -weather stale` to the startup command.
+Both accept `fresh`, `stale` and `unavailable`. Calendar also accepts `empty`.
+See [fixture behaviour](implementation-server.md#m4-fixture-server) and [v1 requests](../protocol/v1/README.md).
+The server uses synthetic data and needs no provider accounts.
+
 ## Verification
 
 Apply these checks as the corresponding [build targets](roadmap.md) become available.

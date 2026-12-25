@@ -6,6 +6,7 @@ The [spikes](spikes/README.md) established feasibility. The [v1 contract](../pro
 ## Before hardware arrives
 
 **M1 complete.** All three [build checks](development.md#firmware-builds) passed against the pinned dependencies.
+**M4 complete.** The [fixture server](development.md#run-the-fixture-server) is ready for simulator integration.
 **Next is M2.** Bring the [navigation cases](spikes/navigation-under-refresh.md) into the simulator and native tests.
 
 | Milestone | Done when |

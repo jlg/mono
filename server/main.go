@@ -1,0 +1,82 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+)
+
+func offline[T any](c *cache[T], now time.Time, stale bool) {
+	if stale {
+		c.read(now)
+		c.failed = true
+	}
+	c.load = func(time.Time) (T, error) { var zero T; return zero, errOffline }
+}
+
+func run() error {
+	cert := flag.String("cert", "data/cert.pem", "TLS certificate")
+	key := flag.String("key", "data/server.key", "TLS private key")
+	port := flag.Int("port", 8443, "loopback HTTPS port")
+	cal := flag.String("calendar", "fresh", "fresh, empty, stale or unavailable")
+	weather := flag.String("weather", "fresh", "fresh, stale or unavailable")
+	flag.Parse()
+	token := os.Getenv("MONO_DEVICE_KEY")
+	if !tokenPattern.MatchString(token) {
+		return errors.New("set MONO_DEVICE_KEY to a valid device token")
+	}
+	zone, err := time.LoadLocation("Europe/Lisbon")
+	if err != nil {
+		return fmt.Errorf("load Lisbon timezone: %w", err)
+	}
+	s := newServer(token, func() time.Time { return time.Now().In(zone) })
+	now := s.now().Truncate(time.Second)
+	switch *cal {
+	case "fresh":
+	case "empty":
+		s.calendar.load = func(t time.Time) (agenda, error) { return forDay(t, nil, nil), nil }
+	case "stale", "unavailable":
+		offline(&s.calendar, now, *cal == "stale")
+	default:
+		return errors.New("invalid calendar mode")
+	}
+	switch *weather {
+	case "fresh":
+	case "stale", "unavailable":
+		offline(&s.weather, now, *weather == "stale")
+	default:
+		return errors.New("invalid weather mode")
+	}
+	srv := &http.Server{
+		Addr:         fmt.Sprintf("127.0.0.1:%d", *port),
+		Handler:      s,
+		ReadTimeout:  5 * time.Second,
+		WriteTimeout: 5 * time.Second,
+		IdleTimeout:  30 * time.Second,
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	result := make(chan error, 1)
+	go func() { result <- srv.ListenAndServeTLS(*cert, *key) }()
+	select {
+	case err := <-result:
+		return fmt.Errorf("serve HTTPS: %w", err)
+	case <-ctx.Done():
+		timeout, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return srv.Shutdown(timeout)
+	}
+}
+
+func main() {
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
