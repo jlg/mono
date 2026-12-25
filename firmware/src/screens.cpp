@@ -17,7 +17,7 @@ constexpr int right = width - 24;
 constexpr int content = right - 24;
 constexpr int action = width / 4;
 
-enum class Icon { Sun, Cloud, Rain, Drop, Sunset, Moon, Shuffle };
+enum class Icon { Sun, Cloud, Rain, Drop, Sunset, Moon, Shuffle, Stale };
 struct Album { const char* title; const char* artist; const char* track; };
 constexpr Album albums[] = {
     {"Low Tide", "Clara Vale", "Harbour Lights"}, {"Night Bus", "North Loop", "Last Stop"},
@@ -39,6 +39,21 @@ bool ink(Icon icon, int x, int y) {
     const int a = std::abs(x), b = std::abs(y);
     const int r = x*x + y*y;
     switch (icon) {
+    case Icon::Stale: {
+        // Mirror the sampled pixel centres so the two Xs match on the Retro grid.
+        const int u = x < 0 ? -x-1 : x;
+        const int dx = std::abs(u-15), dy = std::abs(y+10);
+        if (dx+dy <= 18 && std::abs(dx-dy) <= 5) return true;
+        if (y >= 7 && y <= 16 && u <= 23) return true;
+        // Leave a white gap where the tongue hangs over the chin.
+        if (y > 16) {
+            const int v = std::max(0, y-33);
+            const int tongue = (x-6)*(x-6) + v*v;
+            if (tongue <= 19*19) return tongue <= 13*13 && tongue >= 6*6;
+        }
+        const int head = u*u + (y+3)*(y+3);
+        return head >= 36*36 && head <= 44*44;
+    }
     case Icon::Shuffle: {
         // Leave a gap in the descending path where the two arrows cross.
         const int bend = x + 6;
@@ -126,6 +141,11 @@ private:
         }
     }
 
+    void stale(int x, int cy) {
+        icon(Icon::Stale, x+24, cy, 48);
+        text(box(x+60, cy-24, 164, 48), "Stale", Small);
+    }
+
     void header(const char* title, bool asleep);
     void dashboard(const Cache& data);
     void list(const View& view, const Cache& data);
@@ -164,8 +184,7 @@ void ScreenPainter::dashboard(const Cache& data) {
         const bool unknown = data.calendarStatus() == Status::Unavailable;
         text(box(26, 326, width-52, 66), unknown ? "Calendar unavailable" : "All done for today", Body);
     }
-    if (data.calendarStatus() == Status::Stale)
-        text(box(26, 410, width-52, 48), "Calendar - stale", Small);
+    if (data.calendarStatus() == Status::Stale) stale(26, 438);
     rule(473);
     if (d.weather.status == Status::Unavailable) {
         text(box(26, 530, width-52, 66), "Weather unavailable", Body);
@@ -176,8 +195,7 @@ void ScreenPainter::dashboard(const Cache& data) {
     text(box(182, 490, right-182, 64), name.c_str(), Body);
     auto range = std::to_string(d.low) + "° / " + std::to_string(d.high) + "°";
     text(box(182, 555, right-182, 64), range.c_str(), Body);
-    if (d.weather.status == Status::Stale)
-        text(box(182, 620, right-182, 48), "Weather - stale", Small);
+    if (d.weather.status == Status::Stale) stale(182, 649);
     rule(687);
     icon(Icon::Drop, 48, 737, 52);
     text(box(92, 705, 150, 64), (std::to_string(d.sky.rain)+"%").c_str(), Body);
@@ -189,10 +207,13 @@ void ScreenPainter::list(const View& view, const Cache& data) {
     const bool weather = view.screen == Screen::Weather;
     const auto& page = weather ? data.hourly : data.agenda;
     const int count = page.count();
-    const char* status = page.status == Status::Unavailable ? "Unavailable" :
-                         page.status == Status::Stale ? "Stale" :
-                         weather ? "Hourly" : page.date.c_str();
-    text(box(26, 102, content-190, 48), status, Small);
+    if (page.status == Status::Stale) {
+        stale(26, 126);
+    } else {
+        const char* status = page.status == Status::Unavailable ? "Unavailable" :
+                             weather ? "Hourly" : page.date.c_str();
+        text(box(26, 102, content-190, 48), status, Small);
+    }
     if (!count && page.status != Status::Unavailable)
         text(box(26, 200, width-52, 64), weather ? "No forecast" : "No events today", Body);
     const int pages = pageCount(count);

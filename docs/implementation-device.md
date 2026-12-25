@@ -196,7 +196,11 @@ The R key currently rereads the local API. Settings and pairing remain outside t
 The [manual refresh follow-up](roadmap.md#manual-provider-refresh) covers forced provider updates, stale markers and vigorous shaking.
 
 Cache validated responses in memory for the session. Preserve each usable source independently during failures.
-Show stale labels on cached information. Show unavailable when a source has no usable data.
+Show a 48 × 48 X-eyed face beside “Stale” on Agenda and Weather.
+On Today, mark each stale section separately. For example, a calendar outage leaves fresh weather unmarked.
+Show unavailable when a source has no usable data.
+The [enlarged preview](design/stale.png) shows Swiss on the left and Retro on the right.
+
 Advance server time locally using the supplied offset transition. Recalculate the next 06:00 reset in local time.
 A sleeping reset advances cached time and expires old data before drawing Today. It makes no requests.
 A successful response anchors the simulated clock to server time again.
