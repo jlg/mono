@@ -46,3 +46,4 @@ Record results under [spikes 11–14](spikes/README.md). Revisit memory and batt
 - [0005 · Server-managed settings](adrs/0005-server-settings.md)
 - [0006 · Direct MPD playback](adrs/0006-direct-mpd.md)
 - [0007 · Bounded local API messages](adrs/0007-local-api-messages.md)
+- [0008 · Device cache and snapshot consistency](adrs/0008-device-cache-consistency.md)
