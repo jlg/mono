@@ -1,3 +1,4 @@
+#include "client.h"
 #include "frame.h"
 #include "refresh.h"
 #include "simulator.h"

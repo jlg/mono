@@ -164,10 +164,14 @@ Measure decoder allocations on the Classic with networking active. The startup b
 
 Fetch Agenda and Weather on demand. Decode each response before requesting the next cursor.
 Keep the previous view until the new snapshot completes. Restart once after cursor expiry.
-Reject repeated cursors, inconsistent snapshots and reversed times. Limit each desktop snapshot to 16 pages.
+Reject repeated cursors, inconsistent snapshots and reversed times. Limit each snapshot to 16 pages.
 Keep all-day titles ahead of timed appointments. Clamp scrolling when a shorter snapshot replaces a longer one.
 
 ### Connected mode
+
+The shared [sync logic](../firmware/src/sync.cpp) schedules requests, validates snapshots and decides when to redraw.
+The [transport](../firmware/src/transport.h) starts, polls and cancels one request at a time.
+Native tests use synthetic responses without SDL2 or libcurl.
 
 The [desktop client](development.md#connect-the-simulator) polls libcurl without waiting for network traffic.
 Use one verified loopback connection at a time. Limit each request to four seconds.
