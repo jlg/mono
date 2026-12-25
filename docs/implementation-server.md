@@ -94,5 +94,19 @@ Test partial outages, expired credentials, interrupted rotation, configuration r
 
 ## TBD
 
-- Finalize certificate provisioning, admin authentication and recovery after server replacement.
+### Provider refresh and caching (M6)
+
+- Should providers refresh in the background, on demand or both?
+- Which cached results should survive server restarts during an outage?
+- How many days should each provider fetch? Which results remain usable after local midnight?
+
+### Devices and provisioning (M8)
+
+- Should one server support multiple handhelds? Which provider data can they share?
+- How should the handheld establish server trust and initialize its clock before validating certificates?
+- How should the server recover desired and applied settings revisions after a restart?
+- How should administrators authenticate and recover devices after server replacement?
+
+### Deployment
+
 - Verify response budgets on hardware. Confirm provider quotas and deployment targets.
