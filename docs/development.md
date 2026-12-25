@@ -198,3 +198,19 @@ Keep the size check separate from runtime RAM measurements.
 
 **A successful check covers size only.** Confirm the device layout and recovery procedure before flashing.
 The [combined spike](spikes/memory-budget.md) exceeded the sample slot despite a successful build.
+
+## Connect the simulator
+
+Install the libcurl development headers before building. Start [the fixture server](#run-the-fixture-server).
+Keep the server running and the key exported. Run these commands from the repository root in that shell.
+
+```sh
+firmware/.pio/build/desktop/program --connect server/data/cert.pem
+SDL_VIDEODRIVER=dummy firmware/.pio/build/desktop/program --connect server/data/cert.pem --theme retro --once
+```
+
+Connected mode uses verified HTTPS on 127.0.0.1:8443. Proxies and redirects are disabled.
+The certificate must cover that IP address. Keep the synthetic key in the environment.
+The connected `--once` check returns failure when the dashboard request fails.
+Press R for a data refresh. Sleep cancels pending requests. Wake refreshes data.
+Music remains simulated. Without `--connect`, all screens retain their standalone fixtures.

@@ -1,3 +1,4 @@
+#include "cache.h"
 #include "frame.h"
 #include "navigation.h"
 #include "fonts/themes.h"
@@ -101,7 +102,7 @@ public:
         target.setFont(Clock, retro ? fonts::retroClock : fonts::swissClock);
     }
 
-    void paint(const View& view);
+    void paint(const View& view, const Cache* data);
 
 private:
     DisplayTarget target;
@@ -139,6 +140,7 @@ private:
 
     void header(const char* title, bool asleep);
     void today();
+    void dashboard(const Cache& data);
     void list(const View& view);
     void music(int suggestions);
     void playing(const Album& album, bool paused);
@@ -152,6 +154,48 @@ void ScreenPainter::header(const char* title, bool asleep) {
     fill(box(498, 44, 6, 16), retro);
     fill(box(438, 38, 56, 28), !retro);
     for (int i = 0; i < 4; ++i) fill(box(441 + 13*i, 41, 10, 22), retro);
+}
+
+Icon weatherIcon(const std::string& condition) {
+    if (condition == "clear") return Icon::Sun;
+    if (condition == "rain" || condition == "storm") return Icon::Rain;
+    return Icon::Cloud;
+}
+
+void ScreenPainter::dashboard(const Cache& data) {
+    const auto& d = data.today;
+    text(box(20, 83, 488, 184), data.time.c_str(), Clock, Align::Center);
+    rule(270);
+    const auto* event = data.upcoming();
+    if (event) {
+        text(box(26, 282, 120, 52), event->active(data.instant) ? "NOW" : "NEXT", Body);
+        auto range = event->start.time() + " - " + event->end.time();
+        text(box(158, 282, 346, 52), range.c_str(), Body, Align::Right);
+        if (retro) fill(box(24, 340, 480, 66));
+        text(box(32, 340, 468, 66), event->title.c_str(), Title, Align::Left, retro);
+    } else {
+        const bool unknown = d.calendar.status == Status::Unavailable || !d.next.title.empty();
+        text(box(26, 326, 476, 66), unknown ? "Calendar unavailable" : "All done for today", Body);
+    }
+    if (d.calendar.status == Status::Stale)
+        text(box(26, 410, 476, 48), "Calendar - stale", Small);
+    rule(473);
+    if (d.weather.status == Status::Unavailable) {
+        text(box(26, 530, 476, 66), "Weather unavailable", Body);
+        return;
+    }
+    icon(weatherIcon(d.sky.condition), 114, 582, 156);
+    auto name = d.sky.condition == "partly_cloudy" ? std::string("partly cloudy") : d.sky.condition;
+    text(box(214, 490, 290, 64), name.c_str(), Body);
+    auto range = std::to_string(d.low) + "° / " + std::to_string(d.high) + "°";
+    text(box(214, 555, 290, 64), range.c_str(), Body);
+    if (d.weather.status == Status::Stale)
+        text(box(214, 620, 290, 48), "Weather - stale", Small);
+    rule(687);
+    icon(Icon::Drop, 48, 737, 52);
+    text(box(92, 705, 150, 64), (std::to_string(d.sky.rain)+"%").c_str(), Body);
+    icon(Icon::Sunset, 320, 747, 80);
+    text(box(368, 705, 136, 64), d.sunset.time().c_str(), Body, Align::Right);
 }
 
 void ScreenPainter::today() {
@@ -253,8 +297,13 @@ void ScreenPainter::playing(const Album& album, bool paused) {
     text(box(396, 700, 120, 82), "Albums", Small, Align::Center);
 }
 
-void ScreenPainter::paint(const View& view) {
+void ScreenPainter::paint(const View& view, const Cache* data) {
     constexpr const char* titles[] = {"Thu 24 Dec", "Weather", "Agenda", "Music", "Now playing"};
+    if (data && view.screen == Screen::Today) {
+        header(data->date.empty() ? "Today" : data->date.c_str(), view.asleep);
+        dashboard(*data);
+        return;
+    }
     header(titles[static_cast<int>(view.screen)], view.asleep);
     switch (view.screen) {
     case Screen::Today: today(); break;
@@ -266,8 +315,8 @@ void ScreenPainter::paint(const View& view) {
 }
 }
 
-void drawView(uint8_t* frame, const View& view, Theme theme) {
+void drawView(uint8_t* frame, const View& view, Theme theme, const Cache* data) {
     std::memset(frame, 0xff, frameBytes);
-    ScreenPainter(frame, theme).paint(view);
+    ScreenPainter(frame, theme).paint(view, data);
 }
 }

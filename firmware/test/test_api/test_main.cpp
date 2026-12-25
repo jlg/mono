@@ -1,3 +1,4 @@
+#include "cache.h"
 #include "api.h"
 #include <unity.h>
 #include <filesystem>
@@ -71,8 +72,27 @@ void fullPage() {
     TEST_ASSERT_FALSE(decodePage(Source::Agenda, body+" ", p));
 }
 
+void dashboardCache() {
+    Cache cache;
+    TEST_ASSERT_FALSE(cache.update("bad", 0));
+    TEST_ASSERT_TRUE(cache.today.calendar.status == Status::Unavailable);
+    TEST_ASSERT_TRUE(cache.update(readBody("examples/dashboard.json"), 0));
+    TEST_ASSERT_EQUAL_STRING("Overnight", cache.upcoming()->title.c_str());
+    TEST_ASSERT_TRUE(cache.update(readBody("examples/dashboard.extended.json"), 0));
+    TEST_ASSERT_TRUE(cache.today.calendar.status == Status::Stale);
+    TEST_ASSERT_TRUE(cache.today.weather.status == Status::Fresh);
+    TEST_ASSERT_FALSE(cache.update("bad", 100));
+    TEST_ASSERT_TRUE(cache.today.weather.status == Status::Stale);
+    cache.tick(3600000);
+    TEST_ASSERT_EQUAL_STRING("Reunião São João", cache.upcoming()->title.c_str());
+    cache.tick(86400000);
+    TEST_ASSERT_TRUE(cache.today.calendar.status == Status::Unavailable);
+    TEST_ASSERT_NULL(cache.upcoming());
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(dashboardCache);
     RUN_TEST(contract);
     RUN_TEST(bounds);
     RUN_TEST(fullPage);

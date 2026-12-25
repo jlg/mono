@@ -35,6 +35,7 @@ public:
     void press(Button button, uint64_t now, const View& visible);
     const View& view() const { return current; }
     bool poweredOff() const { return off; }
+    void redraw() { ++current.revision; }
 
 private:
     void go(Screen screen);

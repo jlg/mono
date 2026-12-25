@@ -4,6 +4,8 @@
 
 #include <charconv>
 #include <cstdio>
+#include <cstdlib>
+#include <memory>
 #include <cstring>
 
 namespace {
@@ -42,13 +44,13 @@ uint64_t morningCount(uint64_t ms) {
 }
 }
 
-bool showInitialView(SDL_Window* window, const View& view, Theme theme) {
-    drawView(frame, view, theme);
+bool showInitialView(SDL_Window* window, const View& view, Theme theme, const Cache* data) {
+    drawView(frame, view, theme, data);
     expand();
     return present(window);
 }
 
-bool runEventLoop(SDL_Window* window, Navigation& nav, uint32_t refreshMs, Theme theme) {
+bool runEventLoop(SDL_Window* window, Navigation& nav, uint32_t refreshMs, Theme theme, Sync* sync) {
     Refresh transfer;
     const auto start = SDL_GetTicks64();
     uint64_t advance = 0, due = 0, mornings = 0;
@@ -84,8 +86,9 @@ bool runEventLoop(SDL_Window* window, Navigation& nav, uint32_t refreshMs, Theme
         case SDLK_4: press(Button::Fourth); break;
         case SDLK_p: press(Button::LongPower); break;
         }
+        if (sync) sync->poll(nav, now, key == SDLK_r);
         if (transfer.begin(nav.view())) {
-            drawView(frame, nav.view(), theme);
+            drawView(frame, nav.view(), theme, sync ? &sync->data : nullptr);
             due = now + refreshMs;
             if (!refreshMs) {
                 transfer.finish();
@@ -101,8 +104,13 @@ bool runEventLoop(SDL_Window* window, Navigation& nav, uint32_t refreshMs, Theme
 int main(int argc, char** argv) {
     Theme theme = Theme::Swiss;
     bool once = false;
+    const char* cert = nullptr;
     uint32_t refreshMs = 0;
     for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--connect") == 0 && i+1 < argc) {
+            cert = argv[++i];
+            continue;
+        }
         if (std::strcmp(argv[i], "--once") == 0) {
             once = true;
             continue;
@@ -123,8 +131,18 @@ int main(int argc, char** argv) {
             auto result = std::from_chars(value, end, refreshMs);
             if (result.ec == std::errc{} && result.ptr == end) continue;
         }
-        std::fprintf(stderr, "Usage: %s [--once] [--theme swiss|retro] [--refresh-ms N]\n", argv[0]);
+        std::fprintf(stderr, "Usage: %s [--once] [--connect CERT] [--theme swiss|retro] [--refresh-ms N]\n", argv[0]);
         return 2;
+    }
+    std::unique_ptr<Client> client;
+    std::unique_ptr<Sync> sync;
+    if (cert) {
+        client = std::make_unique<Client>(cert, std::getenv("MONO_DEVICE_KEY"));
+        if (!client->valid()) {
+            std::fprintf(stderr, "Check MONO_DEVICE_KEY and the fixture certificate path.\n");
+            return 2;
+        }
+        sync = std::make_unique<Sync>(*client);
     }
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         std::fprintf(stderr, "SDL initialization failed: %s\n", SDL_GetError());
@@ -133,13 +151,23 @@ int main(int argc, char** argv) {
     auto* window = SDL_CreateWindow("mono", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                     mono::width, mono::height, 0);
     Navigation nav;
-    const bool ok = window && showInitialView(window, nav.view(), theme) &&
-                    (once || runEventLoop(window, nav, refreshMs, theme));
+    if (once && sync) {
+        do {
+            sync->poll(nav, SDL_GetTicks64());
+            SDL_Delay(5);
+        } while (sync->busy());
+    }
+    const bool ok = window && showInitialView(window, nav.view(), theme, sync ? &sync->data : nullptr) &&
+                    (once || runEventLoop(window, nav, refreshMs, theme, sync.get()));
     if (!ok) {
         std::fprintf(stderr, "SDL display failed: %s\n", SDL_GetError());
     }
     SDL_DestroyWindow(window);
     SDL_Quit();
+    if (once && sync && sync->data.date.empty()) {
+        std::fprintf(stderr, "Dashboard request failed.\n");
+        return 1;
+    }
     return ok ? 0 : 1;
 }
 #endif
