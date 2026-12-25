@@ -5,7 +5,8 @@ The [spikes](spikes/README.md) established feasibility. The [v1 contract](../pro
 
 ## Before hardware arrives
 
-**Next: M1 builds.** Set up the three PlatformIO environments and check the X3 image against the test layout.
+**M1 complete.** All three [build checks](development.md#firmware-builds) passed against the pinned dependencies.
+**Next is M2.** Bring the [navigation cases](spikes/navigation-under-refresh.md) into the simulator and native tests.
 
 | Milestone | Done when |
 |---|---|

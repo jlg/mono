@@ -1,0 +1,16 @@
+#!/bin/sh
+# Run from any directory after following docs/development.md.
+set -eu
+cd "$(dirname "$0")/.."
+
+if [ ! -f firmware/vendor/freeink-sdk/libs/ui/FreeInkUI/library.json ]; then
+    echo "Missing FreeInk SDK. Run git submodule update --init from the repository root." >&2
+    exit 1
+fi
+
+.venv/bin/python -m platformio test -d firmware -e native
+.venv/bin/python -m platformio run -d firmware -e desktop
+SDL_VIDEODRIVER=dummy firmware/.pio/build/desktop/program --once
+.venv/bin/python -m platformio run -d firmware -e xteink-x3 -j 4
+build=firmware/.pio/build/xteink-x3
+.venv/bin/python tools/check_firmware_size.py "$build/firmware.bin" "$build/partitions.bin"

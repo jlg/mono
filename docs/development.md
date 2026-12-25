@@ -1,6 +1,6 @@
 # mono — Development setup
 
-**Current scope:** Setup, protocol fixtures and firmware size checks. The [roadmap](roadmap.md) tracks application builds.
+The [roadmap](roadmap.md) tracks simulator, firmware and server milestones.
 
 ## Linux Mint 21.3
 
@@ -10,6 +10,7 @@ Development scripts live in `tools/`.
 
 ```sh
 sudo apt install build-essential pkg-config libsdl2-dev git
+git submodule update --init
 test -x .venv/bin/python || python3.11 -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python -m pip check
@@ -25,12 +26,13 @@ Allow several gigabytes for PlatformIO downloads. The temporary combined build c
 ## Dependency pins
 
 Use these exact versions when creating build environments. The CLI pin lives in [requirements-dev.txt](../requirements-dev.txt).
-The table records project pins until M1 adds build manifests.
+The [PlatformIO manifest](../firmware/platformio.ini) selects dependencies. Git pins the FreeInk SDK submodule.
 
 | Dependency | Pin |
 |---|---|
 | PlatformIO Core | 6.2.0 |
 | PlatformIO native | `native@1.2.1` |
+| Unity (native tests) | `throwtheswitch/Unity@2.6.1` |
 | PioArduino ESP32 platform | [55.03.37 archive](https://github.com/pioarduino/platform-espressif32/releases/download/55.03.37/platform-espressif32.zip) |
 | Arduino ESP32 / RISC-V GCC | 3.3.7 / 14.2.0+20251107, supplied by the platform |
 | [FreeInk SDK and UI](https://github.com/Free-Ink/freeink-sdk/tree/4aee76c9d865acfadceb27cd3d44c725b46d9f57) | `4aee76c9d865acfadceb27cd3d44c725b46d9f57` |
@@ -39,6 +41,43 @@ The table records project pins until M1 adds build manifests.
 
 Tested host versions were Python 3.11.18, G++ 11.4, SDL2 2.0.20 and Go 1.27.1.
 The [desktop spike](spikes/freeinkui-desktop-rendering.md) documents a compiler warning and its test-only workaround.
+
+## Firmware builds
+
+Run `tools/check_firmware.sh` after setup. It takes no arguments and stops on the first failure.
+Allow network access for the first build. PlatformIO caches packages under `~/.platformio`.
+Refresh the SDK with `git submodule update --init` after changing branches or pulling new pins.
+
+For individual checks, run these commands from the repository root.
+
+```sh
+.venv/bin/python -m platformio test -d firmware -e native
+.venv/bin/python -m platformio run -d firmware -e desktop
+SDL_VIDEODRIVER=dummy firmware/.pio/build/desktop/program --once
+.venv/bin/python -m platformio run -d firmware -e xteink-x3 -j 4
+build=firmware/.pio/build/xteink-x3
+.venv/bin/python tools/check_firmware_size.py "$build/firmware.bin" "$build/partitions.bin"
+```
+
+Run `firmware/.pio/build/desktop/program` to see the startup screen. Press Escape or close the window to quit.
+The headless `--once` check draws one frame and exits. Native tests check rotation and the shared FreeInkUI drawing.
+Navigation and themes follow in M2 and M3.
+
+**Build only. Do not flash.** The generic ESP32-C3 board uses Arduino's `default.csv` test layout.
+Confirm the actual X3 controller, backup, recovery and partitions during M9.
+
+### M1 baseline
+
+The startup screen uses one 52,272-byte framebuffer. PlatformIO reported 16,384 bytes of static RAM, excluding that frame.
+The ELF contained the shared renderer, input handler and both UC8253 and UC8279d drivers.
+
+| Application image | Slot | Capacity in bytes | Remaining bytes |
+|---|---|---:|---:|
+| 393,984 bytes | app0 | 1,310,720 | 916,736 |
+| 393,984 bytes | app1 | 1,310,720 | 916,736 |
+
+This build omits production fonts, networking and storage operations.
+The [combined spike](spikes/memory-budget.md) still exceeds these slots. Runtime heap and physical device limits remain unverified.
 
 ## Verification
 
