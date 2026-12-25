@@ -235,6 +235,19 @@ For example, use `primary,shared@example.invalid` with your own shared calendar 
 Omit `-weather open-meteo` for synthetic weather. Check Today and Agenda in the [connected simulator](#connect-the-simulator).
 Avoid recording screen contents or printing live dashboard responses.
 
+### Provider logs
+
+`monod` writes to standard error. Look in the launching terminal unless you redirected output.
+To keep a log, run this from `server/` after setup.
+
+```sh
+./monod -calendar google 2>>data/monod.log
+```
+
+For example, `calendar refresh failed (HTTP 403, API disabled)` means Google rejected the Calendar API request.
+[Enable Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com) in the project that issued `data/credentials.json`.
+Leave the server running for its next one-minute retry or run the standalone check below.
+
 ### Opt-in provider checks
 
 Run either command from `server/` to make a single live request sequence without starting the local API.

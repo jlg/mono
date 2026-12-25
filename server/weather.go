@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"math"
 	"net/http"
 	"net/url"
@@ -12,7 +11,7 @@ import (
 
 func openMeteo(client *http.Client, latitude, longitude float64) (provider[forecast], error) {
 	if !(latitude >= -90 && latitude <= 90 && longitude >= -180 && longitude <= 180) {
-		return nil, errors.New("invalid weather coordinates")
+		return nil, providerError("invalid weather coordinates")
 	}
 	return func(ctx context.Context, now time.Time) (forecast, error) {
 		q := url.Values{
@@ -77,12 +76,12 @@ func (r meteoResponse) forecast(now time.Time) (forecast, error) {
 	d, h := r.Daily, r.Hourly
 	if len(d.Low) == 0 || len(d.High) == 0 || len(d.Code) == 0 || len(d.Rain) == 0 || len(d.Sunrise) == 0 || len(d.Sunset) == 0 ||
 		!validTemp(d.Low[0]) || !validTemp(d.High[0]) || *d.Low[0] > *d.High[0] || d.Code[0] == nil || !validRain(d.Rain[0]) {
-		return forecast{}, errors.New("invalid daily forecast")
+		return forecast{}, providerError("invalid daily forecast")
 	}
 	sunrise := time.Unix(d.Sunrise[0], 0).In(now.Location())
 	sunset := time.Unix(d.Sunset[0], 0).In(now.Location())
 	if !sunrise.Before(sunset) || !localDay(sunrise).Equal(localDay(now)) || !localDay(sunset).Equal(localDay(now)) {
-		return forecast{}, errors.New("invalid sunrise or sunset")
+		return forecast{}, providerError("invalid sunrise or sunset")
 	}
 	f := forecast{daily: daily{conditions{condition(*d.Code[0]), *d.Rain[0]}, int(math.Round(*d.Low[0])), int(math.Round(*d.High[0])), sunrise, sunset}}
 	// Work in elapsed hours so repeated and skipped local hours survive DST.
@@ -94,7 +93,7 @@ func (r meteoResponse) forecast(now time.Time) (forecast, error) {
 		}
 		if !instant.Equal(next) || i >= len(h.Temp) || i >= len(h.Code) || i >= len(h.Rain) ||
 			!validTemp(h.Temp[i]) || h.Code[i] == nil || !validRain(h.Rain[i]) {
-			return forecast{}, errors.New("invalid hourly forecast")
+			return forecast{}, providerError("invalid hourly forecast")
 		}
 		f.Hours = append(f.Hours, hour{conditions{condition(*h.Code[i]), *h.Rain[i]}, instant, int(math.Round(*h.Temp[i]))})
 		if len(f.Hours) == 24 {
@@ -102,5 +101,5 @@ func (r meteoResponse) forecast(now time.Time) (forecast, error) {
 		}
 		next = next.Add(time.Hour)
 	}
-	return forecast{}, errors.New("incomplete hourly forecast")
+	return forecast{}, providerError("incomplete hourly forecast")
 }

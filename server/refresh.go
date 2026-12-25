@@ -28,7 +28,7 @@ func refresh[T any](ctx context.Context, s *server, name string, c *cache[T], fe
 		next := start.Add(c.ttl)
 		if err != nil {
 			// Provider errors can contain private URLs, bodies or tokens.
-			log.Printf("%s refresh failed", name)
+			log.Printf("%s refresh failed (%s)", name, failureReason(err))
 			next = s.now().Add(time.Minute)
 		}
 		if midnight := localDay(start).AddDate(0, 0, 1); midnight.Before(next) {

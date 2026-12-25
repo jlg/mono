@@ -70,11 +70,11 @@ func googleAccess(client *http.Client, config oauth2.Config, path string) (func(
 		ctx = context.WithValue(ctx, oauth2.HTTPClient, client)
 		next, err := config.TokenSource(ctx, token).Token()
 		if err != nil {
-			return "", errors.New("Google token refresh failed")
+			return "", tokenError(err)
 		}
 		if next.RefreshToken != token.RefreshToken {
 			if err := saveRefresh(path, next.RefreshToken); err != nil {
-				return "", errors.New("save rotated Google token")
+				return "", providerError("save rotated Google token")
 			}
 		}
 		token = next

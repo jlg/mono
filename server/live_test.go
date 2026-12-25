@@ -27,7 +27,10 @@ func TestLiveProvider(t *testing.T) {
 			t.Fatal(err)
 		}
 		a, err := fetch(ctx, now)
-		if err != nil || a.Date != now.Format(time.DateOnly) {
+		if err != nil {
+			t.Fatalf("Google Calendar sync failed (%s)", failureReason(err))
+		}
+		if a.Date != now.Format(time.DateOnly) {
 			t.Fatal("Google Calendar sync failed")
 		}
 	case "open-meteo":
@@ -36,7 +39,10 @@ func TestLiveProvider(t *testing.T) {
 			t.Fatal(err)
 		}
 		f, err := fetch(ctx, now)
-		if err != nil || len(f.Hours) != 24 {
+		if err != nil {
+			t.Fatalf("Open-Meteo sync failed (%s)", failureReason(err))
+		}
+		if len(f.Hours) != 24 {
 			t.Fatal("Open-Meteo sync failed")
 		}
 	default:

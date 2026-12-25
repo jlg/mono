@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -43,7 +42,7 @@ func (d googleDate) parse(zone *time.Location) (time.Time, error) {
 		t, err := time.Parse(time.RFC3339, d.DateTime)
 		return t.In(zone).Truncate(time.Second), err
 	}
-	return time.Time{}, errors.New("ambiguous event date")
+	return time.Time{}, providerError("ambiguous event date")
 }
 
 func googleAgenda(now time.Time, items []googleEvent) (agenda, error) {
@@ -57,7 +56,7 @@ func googleAgenda(now time.Time, items []googleEvent) (agenda, error) {
 		start, err1 := e.Start.parse(now.Location())
 		end, err2 := e.End.parse(now.Location())
 		if err1 != nil || err2 != nil || !start.Before(end) || (e.Start.Date == "") != (e.End.Date == "") {
-			return agenda{}, errors.New("invalid calendar interval")
+			return agenda{}, providerError("invalid calendar interval")
 		}
 		name := strings.Join(strings.FieldsFunc(e.Summary, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) }), " ")
 		if name == "" {
@@ -83,7 +82,7 @@ func googleAgenda(now time.Time, items []googleEvent) (agenda, error) {
 			return a, nil
 		}
 	}
-	return agenda{}, errors.New("agenda exceeds device snapshot limit")
+	return agenda{}, providerError("agenda exceeds device snapshot limit")
 }
 
 func googleCalendar(client *http.Client, access func(context.Context) (string, error), ids []string) provider[agenda] {
@@ -114,14 +113,14 @@ func googleCalendar(client *http.Client, access func(context.Context) (string, e
 					return agenda{}, err
 				}
 				if page.Items == nil {
-					return agenda{}, errors.New("missing calendar items")
+					return agenda{}, providerError("missing calendar items")
 				}
 				items = append(items, page.Items...)
 				if page.NextPageToken == "" {
 					break
 				}
 				if seen[page.NextPageToken] || len(seen) >= 15 {
-					return agenda{}, errors.New("invalid calendar pagination")
+					return agenda{}, providerError("invalid calendar pagination")
 				}
 				seen[page.NextPageToken] = true
 				query.Set("pageToken", page.NextPageToken)
