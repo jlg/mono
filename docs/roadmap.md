@@ -13,7 +13,8 @@ The M1–M5 results below predate the hardware change.
 **M3 complete.** [Swiss and Retro](design/simulator.png) render all five screens, including long titles and accented text.
 **M4 complete.** The [fixture server](development.md#run-the-fixture-server) serves synthetic data.
 **M5 complete.** The [connected simulator](development.md#connect-the-simulator) handles paginated data, outages and automatic recovery.
-**M6 implemented.** The [connected simulator](development.md#integration-check) passed with synthetic provider responses. [Live checks](development.md#opt-in-provider-checks) remain pending.
+**M6 complete.** The user confirmed that Google Calendar and Open-Meteo work with live data.
+The [connected simulator](development.md#integration-check) passed with synthetic provider responses.
 
 | Milestone | Done when |
 |---|---|
@@ -53,7 +54,6 @@ How should the device identify completion without waiting on provider calls in t
 
 ### Work that can continue before delivery
 
-- **M6 verification.** Confirm live forecasts and recurring appointments with an authorized test account. Keep live checks opt-in.
 - **M7 comes next.** Replace the fixed album sets and test [direct MPD playback](adrs/0006-direct-mpd.md) against an isolated queue.
   A server adapter for suggestions or artwork remains optional.
 - **M8** covers pairing and [settings recovery](adrs/0005-server-settings.md). Resolve server trust and clock initialization before live device pairing.
