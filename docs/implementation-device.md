@@ -131,3 +131,15 @@ Expand pixels for SDL2 only on the desktop.
 - Check peak RAM during HTTPS and artwork decoding. Inspect both themes for ghosting.
 - Confirm button alignment, access to Settings and long-press timing on real hardware.
 - Test interrupted queue replacement.
+
+### M5.1 · Shared data decoder
+
+Both builds compile the same ArduinoJson decoder for dashboard, agenda and hourly responses.
+Check the complete body limit before parsing. Validate each candidate before replacing usable data.
+Compare appointment and forecast instants using their explicit offsets. Preserve local times for display.
+
+Native tests use the shared [v1 examples](../protocol/v1/README.md) and invalid responses.
+A 4,096-byte agenda test used eight all-day titles and eight events with 96-character titles.
+Peak requested JSON storage was 6,214 bytes on the desktop, with a 32 KiB allocation limit.
+This excludes allocator overhead, input, decoded objects, stack and networking.
+The X3 startup image discards unused decoder code. Hardware memory measurements remain pending.

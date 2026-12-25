@@ -1,0 +1,80 @@
+#include "api.h"
+#include <unity.h>
+#include <filesystem>
+#include <fstream>
+#include <cstdio>
+
+using namespace mono;
+void setUp() {}
+void tearDown() {}
+
+static std::string readBody(const std::string& path) {
+    std::ifstream file("../protocol/v1/" + path);
+    return {std::istreambuf_iterator<char>(file), {}};
+}
+
+void contract() {
+    for (std::string dir : {"examples", "invalid"}) {
+        int count = 0;
+        for (auto& f : std::filesystem::directory_iterator("../protocol/v1/" + dir)) {
+            std::string name = f.path().filename();
+            auto type = name.substr(0, name.find('.'));
+            if (type != "dashboard" && type != "agenda" && type != "hourly") continue;
+            auto body = readBody(dir + "/" + name);
+            Dashboard d;
+            Page p;
+            size_t peak = 0;
+            bool ok = type == "dashboard" ? decodeDashboard(body, d, &peak) :
+                decodePage(type == "agenda" ? Source::Agenda : Source::Hourly, body, p, &peak);
+            TEST_ASSERT_EQUAL_MESSAGE(dir == "examples", ok, name.c_str());
+            ++count;
+        }
+        TEST_ASSERT_GREATER_THAN(0, count);
+    }
+}
+
+void bounds() {
+    Dashboard d;
+    auto body = readBody("examples/dashboard.json");
+    body.resize(2048, ' ');
+    TEST_ASSERT_TRUE(decodeDashboard(body, d));
+    TEST_ASSERT_FALSE(decodeDashboard(body + " ", d));
+    TEST_ASSERT_FALSE(decodeDashboard("{}junk", d));
+    TEST_ASSERT_FALSE(decodeDashboard(readBody("examples/dashboard.json") + "{}", d));
+    TEST_ASSERT_EQUAL_STRING("Overnight", d.current.title.c_str());
+    TEST_ASSERT_TRUE(d.current.active(d.now.instant));
+    Page p;
+    TEST_ASSERT_TRUE(decodePage(Source::Hourly, readBody("examples/hourly.json"), p));
+    TEST_ASSERT_EQUAL_INT(3600, p.hours[1].time.instant - p.hours[0].time.instant);
+    TEST_ASSERT_TRUE(decodePage(Source::Agenda, readBody("examples/agenda.stale.json"), p));
+    TEST_ASSERT_EQUAL_STRING("page_2", p.cursor.c_str());
+    TEST_ASSERT_EQUAL_INT(4, p.count());
+}
+
+void fullPage() {
+    std::string body = R"({"status":"fresh","updatedAt":"2026-03-29T02:05:00Z","date":"2026-03-29","allDay":[)";
+    for (int i = 0; i < 8; ++i)
+        body += std::string(i ? ",\"" : "\"") + std::string(96, 'a'+i) + "\"";
+    body += "],\"events\":[";
+    for (int i = 0; i < 8; ++i) {
+        if (i) body += ",";
+        body += "{\"title\":\"" + std::string(96, 'A'+i) +
+                R"(","start":"2026-03-29T09:00:00Z","end":"2026-03-29T10:00:00Z"})";
+    }
+    body += "]}";
+    body.resize(4096, ' ');
+    Page p;
+    size_t peak;
+    TEST_ASSERT_TRUE(decodePage(Source::Agenda, body, p, &peak));
+    TEST_ASSERT_EQUAL_INT(16, p.count());
+    std::printf("Agenda JSON peak %zu bytes\n", peak);
+    TEST_ASSERT_FALSE(decodePage(Source::Agenda, body+" ", p));
+}
+
+int main() {
+    UNITY_BEGIN();
+    RUN_TEST(contract);
+    RUN_TEST(bounds);
+    RUN_TEST(fullPage);
+    return UNITY_END();
+}
