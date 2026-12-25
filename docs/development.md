@@ -167,6 +167,31 @@ The ELF contained the shared renderer, input handler and both UC8253 and UC8279d
 This build omitted production fonts, networking and storage operations.
 The [combined spike](spikes/memory-budget.md) exceeded those sample slots. Neither measurement predicts Classic memory use.
 
+## Start the server and simulator
+
+After [setup](#linux-mint-213), run the Bash launcher from the repository root. It also needs OpenSSL and curl.
+
+```sh
+tools/dev.sh                         # Synthetic calendar and weather
+tools/dev.sh --live                  # Google Calendar and Open-Meteo
+tools/dev.sh --live --no-build       # Quick restart with existing binaries
+tools/dev.sh --theme retro --refresh-ms 500
+```
+
+The launcher builds both programs, creates temporary TLS credentials and generates a new device key.
+It selects a free loopback port and verifies the local API before opening the simulator.
+Server logs stay in the terminal. Close the window or press Ctrl+C to stop both programs and remove temporary files.
+
+Use `--google` or `--weather` to enable one provider. The other stays synthetic.
+Google requires [one-time authorization](#live-google-calendar). Stop other Google syncs using the same token before starting.
+Open-Meteo uses the Lisbon defaults. Live data may take a few seconds to arrive.
+
+Run `tools/dev.sh --help` for options. Check startup without a display using synthetic data.
+
+```sh
+SDL_VIDEODRIVER=dummy tools/dev.sh --once
+```
+
 ## Run the fixture server
 
 Use Go 1.27.1, OpenSSL and curl. Start at the repository root.
@@ -312,7 +337,8 @@ firmware/.pio/build/desktop/program --connect server/data/cert.pem
 SDL_VIDEODRIVER=dummy firmware/.pio/build/desktop/program --connect server/data/cert.pem --theme retro --once
 ```
 
-Connected mode uses verified HTTPS on 127.0.0.1:8443. Proxies and redirects are disabled.
+Connected mode uses verified HTTPS on 127.0.0.1:8443 by default. Proxies and redirects are disabled.
+For another loopback port, pass `-port 9443` to `monod` and `--port 9443` to the simulator.
 The certificate must cover that IP address. Keep the synthetic key in the environment.
 The connected `--once` check returns failure when the dashboard request fails.
 Press R for a data refresh. Sleep cancels pending requests. Wake refreshes data.

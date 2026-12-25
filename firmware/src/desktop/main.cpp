@@ -97,6 +97,7 @@ int main(int argc, char** argv) {
     Theme theme = Theme::Swiss;
     bool once = false;
     const char* cert = nullptr;
+    unsigned short port = 8443;
     uint32_t refreshMs = 0;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--connect") == 0 && i+1 < argc) {
@@ -117,19 +118,24 @@ int main(int argc, char** argv) {
                 theme = Theme::Retro;
                 continue;
             }
+        } else if (std::strcmp(argv[i], "--port") == 0 && i + 1 < argc) {
+            const char* value = argv[++i];
+            const auto* end = value + std::strlen(value);
+            auto result = std::from_chars(value, end, port);
+            if (result.ec == std::errc{} && result.ptr == end && port != 0) continue;
         } else if (std::strcmp(argv[i], "--refresh-ms") == 0 && i + 1 < argc) {
             const char* value = argv[++i];
             const auto* end = value + std::strlen(value);
             auto result = std::from_chars(value, end, refreshMs);
             if (result.ec == std::errc{} && result.ptr == end) continue;
         }
-        std::fprintf(stderr, "Usage: %s [--once] [--connect CERT] [--theme swiss|retro] [--refresh-ms N]\n", argv[0]);
+        std::fprintf(stderr, "Usage: %s [--once] [--connect CERT] [--port N] [--theme swiss|retro] [--refresh-ms N]\n", argv[0]);
         return 2;
     }
     std::unique_ptr<Client> client;
     std::unique_ptr<Sync> sync;
     if (cert) {
-        client = std::make_unique<Client>(cert, std::getenv("MONO_DEVICE_KEY"));
+        client = std::make_unique<Client>(cert, std::getenv("MONO_DEVICE_KEY"), port);
         if (!client->valid()) {
             std::fprintf(stderr, "Check MONO_DEVICE_KEY and the fixture certificate path.\n");
             return 2;
