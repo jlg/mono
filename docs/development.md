@@ -52,6 +52,7 @@ For individual checks, run these commands from the repository root.
 
 ```sh
 .venv/bin/python -m platformio test -d firmware -e native
+SDL_VIDEODRIVER=dummy .venv/bin/python -m platformio test -d firmware -e desktop
 .venv/bin/python -m platformio run -d firmware -e desktop
 SDL_VIDEODRIVER=dummy firmware/.pio/build/desktop/program --once
 .venv/bin/python -m platformio run -d firmware -e xteink-x3 -j 4
@@ -61,6 +62,7 @@ build=firmware/.pio/build/xteink-x3
 
 Run `firmware/.pio/build/desktop/program` to see the startup screen. Press Escape or close the window to quit.
 The headless `--once` check draws one frame and exits. Native tests check rotation and the shared FreeInkUI drawing.
+The desktop test clears the window and checks that an SDL exposure event restores the startup screen.
 Navigation and themes follow in M2 and M3.
 
 **Build only. Do not flash.** The generic ESP32-C3 board uses Arduino's `default.csv` test layout.

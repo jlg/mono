@@ -29,13 +29,14 @@ static bool showStartup(SDL_Window* window) {
     return result == 0 && SDL_UpdateWindowSurface(window) == 0;
 }
 
-static bool run(SDL_Window* window, bool once) {
-    if (!showStartup(window)) {
-        return false;
-    }
-    while (!once) {
+bool runEventLoop(SDL_Window* window) {
+    while (true) {
         SDL_Event event;
         if (!SDL_WaitEvent(&event)) {
+            return false;
+        }
+        if (event.type == SDL_WINDOWEVENT && event.window.event == SDL_WINDOWEVENT_EXPOSED &&
+            !showStartup(window)) {
             return false;
         }
         if (event.type == SDL_QUIT || (event.type == SDL_KEYDOWN && event.key.keysym.sym == SDLK_ESCAPE)) {
@@ -45,6 +46,7 @@ static bool run(SDL_Window* window, bool once) {
     return true;
 }
 
+#ifndef PIO_UNIT_TESTING
 int main(int argc, char** argv) {
     const bool once = argc == 2 && std::strcmp(argv[1], "--once") == 0;
     if (argc > 1 && !once) {
@@ -57,7 +59,7 @@ int main(int argc, char** argv) {
     }
     auto* window = SDL_CreateWindow("mono", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
                                     mono::width, mono::height, 0);
-    const bool ok = window && run(window, once);
+    const bool ok = window && showStartup(window) && (once || runEventLoop(window));
     if (!ok) {
         std::fprintf(stderr, "SDL display failed: %s\n", SDL_GetError());
     }
@@ -65,3 +67,4 @@ int main(int argc, char** argv) {
     SDL_Quit();
     return ok ? 0 : 1;
 }
+#endif

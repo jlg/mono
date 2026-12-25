@@ -9,6 +9,7 @@ if [ ! -f firmware/vendor/freeink-sdk/libs/ui/FreeInkUI/library.json ]; then
 fi
 
 .venv/bin/python -m platformio test -d firmware -e native
+SDL_VIDEODRIVER=dummy .venv/bin/python -m platformio test -d firmware -e desktop
 .venv/bin/python -m platformio run -d firmware -e desktop
 SDL_VIDEODRIVER=dummy firmware/.pio/build/desktop/program --once
 .venv/bin/python -m platformio run -d firmware -e xteink-x3 -j 4
