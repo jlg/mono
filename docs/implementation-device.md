@@ -103,7 +103,7 @@ Follow the [development setup and image checks](development.md).
 |---|---|
 | `desktop` | Native C++17 executable with SDL2, keyboard input, local files, host networking and a controllable clock |
 | `native` | Headless tests with simulated time, power and network failures |
-| `xteink-x4-classic` | ESP32-S3 startup logo and button polling. Shared navigation on hardware awaits M9. |
+| `xteink-x4-classic` | ESP32-S3 startup logo and button polling. Connect shared navigation after M9 recovery checks. |
 
 The [simulator](development.md#interactive-simulator) renders the same cache format in standalone and connected modes.
 [Standalone fixtures](../firmware/src/fixtures.cpp) provide a fixed dashboard, agenda and forecast without a server.
@@ -144,16 +144,16 @@ Expand pixels for SDL2 only on the desktop.
 
 1. **Headless:** Simulate time and input. Test navigation timeout boundaries, chained presses, sleep, wake and interrupted synchronization.
 2. **Desktop:** Check both themes with icons, accented characters and long titles. Simulate slow refreshes and server outages.
-3. **Firmware:** Follow the [build checks](development.md#verification). Test direct MPD playback while the server is offline.
+3. **Firmware:** Check the [startup image](development.md#classic-startup-build) and [fixture build](development.md#classic-fixture-link-check) against both provisional slots.
 4. **Hardware:** Measure peak memory, power use and display timing on the Classic. Record results in the [spike index](spikes/README.md).
 
 ## TBD
 
-- Confirm FreeInkUI supports both themes on the ESP32-S3. Measure internal SRAM and PSRAM separately.
+- Verify both themes on the physical panel during [S6](roadmap.md#shared-application-follow-ups). Measure internal SRAM and PSRAM separately.
 - Verify the actual Classic controller, firmware recovery, wake latency and standby current on hardware.
 - Check peak RAM during HTTPS and artwork decoding. Inspect both themes for ghosting.
 - Confirm button alignment, access to Settings and long-press timing on real hardware.
-- Test interrupted queue replacement.
+- During M7, test interrupted queue replacement and direct MPD playback while the assistant server is offline.
 
 ## M5 · Simulator integration
 

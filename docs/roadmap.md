@@ -5,7 +5,7 @@ The [spikes](spikes/README.md) established feasibility. The [v1 contract](../pro
 
 ## Progress before delivery
 
-**Handheld work:** The [Classic build and simulator](x4-classic-port.md) are ready for review. Recovery checks require the device.
+**Handheld work:** [S1–S4](#shared-application) are complete. [M9 recovery checks](x4-classic-port.md#3-establish-recovery-before-device-testing) come first when the Classic arrives.
 The M1–M5 results below predate the hardware change.
 
 **M1 complete.** All three [build checks](development.md#firmware-builds) passed against the pinned dependencies.
@@ -26,15 +26,29 @@ The M1–M5 results below predate the hardware change.
 | M7 · Music | An isolated MPD queue plays whole albums in order. Controls work while `monod` is offline. |
 | M8 · Provisioning | Pairing, rotation, revocation and settings recovery pass interrupted-sync tests. Ordinary wake-ups retain cached settings. |
 
-Use synthetic data until trusted access works. Resolve server trust and clock initialization before live device pairing.
-M7 can start independently. A music adapter remains optional.
+### Work that can continue before delivery
+
+- **M6 comes next.** Use synthetic [provider responses](implementation-server.md) until trusted access works. Keep live provider checks opt-in.
+- **M7 can start independently.** Replace the fixed album sets and test [direct MPD playback](adrs/0006-direct-mpd.md) against an isolated queue.
+  A server adapter for suggestions or artwork remains optional.
+- **M8** covers pairing and [settings recovery](adrs/0005-server-settings.md). Resolve server trust and clock initialization before live device pairing.
 
 ## X4 Classic port · Before delivery
 
 **Complete on the workstation.** The [ESP32-S3 startup image](development.md#classic-startup-build) fits both provisional slots.
-The [shared application](development.md#classic-fixture-link-check) also links against the Classic SDK with synthetic data.
 Both themes passed desktop readback checks across [all five screens](design/simulator.png).
 Native tests and connected fixture checks passed. Physical display and input checks remain open.
+
+### Shared application
+
+| Stage | Completed work |
+|---|---|
+| S1 · Synchronization | [Sync](../firmware/src/sync.cpp) runs against a transport interface. Native tests use synthetic responses without SDL2 or libcurl. |
+| S2 · Application | The [controller](../firmware/src/application.cpp) coordinates input, timers, synchronization and frame transfers. |
+| S3 · Rendering | [Standalone fixtures](../firmware/src/fixtures.cpp) and connected responses use the same calendar and weather rendering code. |
+| S4 · Classic build | The [fixture link check](development.md#classic-fixture-link-check) includes both themes and fits both provisional slots. |
+
+The normal firmware draws the startup logo and polls buttons. The fixture check never runs the application on hardware.
 
 ## Physical X4 Classic required
 
@@ -44,6 +58,13 @@ Use only Classic images. The [inspected stock layout](spikes/xteink-x4-classic.m
 |---|---|
 | M9 · Bring-up | Verify recovery and actual slots before writing. Confirm panel orientation, startup, buttons and stock restoration. |
 | M10 · Validation | Run shared screens on the Classic. Measure latency, missed input, ghosting, sleep current, wake behaviour and both memory pools. |
+
+### Shared application follow-ups
+
+- **S5 · After M9.** [Connect the Classic adapter](x4-classic-port.md#4-run-the-shared-interface-on-the-classic) to the shared controller using standalone fixtures.
+  Map physical buttons and report actual transfer completion before reusing the frame.
+- **S6 · During M10.** Repeat the simulator’s rapid presses and album selection tests on hardware.
+  Measure input latency, display quality, power and memory. Repeat under network and artwork load when available.
 
 Record results under [spikes 11–14](spikes/README.md). Revisit memory and battery tradeoffs using measured results.
 
