@@ -31,9 +31,14 @@ Music must work when the assistant server is down.
 
 ### Screens
 
-**Today → Weather → Agenda → Music → Today** forms a loop. Music opens Now Playing when playback is active or paused.
+The last screen in the navigation loop depends on playback.
+
+- **Stopped** — Today → Weather → Agenda → Albums → Today.
+- **Playing or paused** — Today → Weather → Agenda → Now Playing → Today.
+
 Use the last known playback state when MPD is unreachable. Show album choices initially or when playback stops.
-The Albums button opens suggestions without interrupting playback.
+The Albums button opens suggestions without interrupting playback. From there, Next returns to Now Playing.
+Another Next takes you to Today.
 
 | Screen | Behaviour |
 |---|---|

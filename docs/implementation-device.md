@@ -111,6 +111,7 @@ The application derives scroll limits from the active cache. Only connected sess
 Music still uses two fixed sets of synthetic albums.
 The simulator assumes playback starts on selection. Preserve the selected album and pause state across screen changes and resets.
 Entering Music through navigation reopens Now Playing while playing or paused. Albums opens suggestions directly.
+During playback, forward navigation from Albums returns to Now Playing. Backward navigation still reaches Agenda.
 At exactly 1,000 ms, the default navigation window has closed.
 A wake press leaves that window closed. Now Playing occupies Music's position in the loop.
 During transfers, keep the visible actions separate from the requested screen.

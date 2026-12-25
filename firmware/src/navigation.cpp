@@ -64,7 +64,10 @@ void Navigation::press(Button button, uint64_t now, const View& visible) {
     if (button == Button::Power || (arrow && now < navigateUntil)) {
         const int index = static_cast<int>(std::min(current.screen, Screen::Music));
         auto next = static_cast<Screen>((index + (button == Button::Up ? 3 : 1)) % 4);
-        if (next == Screen::Music && current.playback != Playback::Stopped) next = Screen::NowPlaying;
+        const bool forwardFromAlbums = current.screen == Screen::Music && button != Button::Up;
+        if (current.playback != Playback::Stopped && (next == Screen::Music || forwardFromAlbums)) {
+            next = Screen::NowPlaying;
+        }
         go(next);
         navigateUntil = now + timing.navigationMs;
         return;

@@ -101,7 +101,8 @@ Press F2 and wait for Today. With a delay, wait for visible labels before select
 
 Check the long Portuguese appointment in Agenda. On Music, press 4 then 3 for a long track title.
 Press 1 to pause and check the play icon. Press Space four times to return to the same paused album.
-Press 4 to browse albums without stopping playback. Repeat with both themes.
+Press 4 to browse albums without stopping playback. Press Space once to return to Now Playing, then again for Today.
+Repeat with both themes.
 
 The headless `--once` check draws Today and exits.
 Native tests replay the [navigation cases](spikes/navigation-under-refresh.md) across four simulated display delays.
@@ -146,7 +147,7 @@ The linker keeps [`mono_fixture_check`](../firmware/src/device/fixture_check.cpp
 Missing symbols, build failures or slot overflow fail the check.
 Neither startup nor button polling calls this function. The normal image omits it.
 
-The fixture image measured **650,880 bytes**, leaving **7,606,656 bytes** in each provisional slot.
+The fixture image measured **650,912 bytes**, leaving **7,606,624 bytes** in each provisional slot.
 PlatformIO reported 27,268 bytes of static RAM. These figures exclude runtime allocations.
 The ELF contained the application controller, navigation, both themes, fixtures, sync, snapshot validation and decoder.
 It included neither SDL2 nor libcurl. Device networking and physical display transfers still need validation.

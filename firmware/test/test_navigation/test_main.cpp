@@ -55,6 +55,33 @@ void test_partial_pages_and_limits() {
     }
 }
 
+void test_next_from_albums() {
+    for (auto next : {B::Power, B::Down}) {
+        Navigation nav;
+        uint64_t now = 0;
+        auto press = [&](B button) { nav.press(button, now++, nav.view()); };
+        auto cycle = [&](S music) {
+            for (auto screen : {S::Weather, S::Agenda, music, S::Today}) {
+                press(B::Power);
+                TEST_ASSERT_TRUE(nav.view().screen == screen);
+            }
+        };
+        cycle(S::Music);
+        for (int i = 0; i < 3; ++i) press(B::Power);
+        press(B::Second);
+        press(B::Fourth);
+        TEST_ASSERT_TRUE(nav.view().screen == S::Music);
+        if (next == B::Power) now += 2000;
+        press(next);
+        TEST_ASSERT_TRUE(nav.view().screen == S::NowPlaying);
+        TEST_ASSERT_TRUE(nav.view().playback == Playback::Playing);
+        TEST_ASSERT_EQUAL(1, nav.view().album);
+        press(B::Power);
+        TEST_ASSERT_TRUE(nav.view().screen == S::Today);
+        cycle(S::NowPlaying);
+    }
+}
+
 void test_return_to_player() {
     Navigation nav;
     uint64_t now = 0;
@@ -70,7 +97,7 @@ void test_return_to_player() {
     press(B::First);
     press(B::Fourth);
     TEST_ASSERT_TRUE(nav.view().screen == S::Music);
-    for (int i = 0; i < 4; ++i) press(B::Power);
+    press(B::Power);
     TEST_ASSERT_TRUE(nav.view().screen == S::NowPlaying);
     TEST_ASSERT_TRUE(nav.view().playback == Playback::Paused);
     TEST_ASSERT_EQUAL(2, nav.view().album);
@@ -220,6 +247,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_fixture_rows_and_clock);
     RUN_TEST(test_partial_pages_and_limits);
+    RUN_TEST(test_next_from_albums);
     RUN_TEST(test_return_to_player);
     RUN_TEST(test_frame_lifetime);
     RUN_TEST(test_spike_sequences_during_refresh);
