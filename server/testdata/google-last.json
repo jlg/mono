@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "summary": "Reunião São João",
+      "recurringEventId": "series",
+      "originalStartTime": {"dateTime": "2026-03-29T08:00:00+01:00"},
+      "start": {"dateTime": "2026-03-29T09:00:00+01:00"},
+      "end": {"dateTime": "2026-03-29T10:00:00+01:00"}
+    },
+    {
+      "summary": "Overnight",
+      "start": {"dateTime": "2026-03-28T23:00:00Z"},
+      "end": {"dateTime": "2026-03-29T02:00:00.000Z"}
+    }
+  ]
+}

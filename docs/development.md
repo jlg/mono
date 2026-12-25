@@ -209,6 +209,32 @@ This sends coordinates to [Open-Meteo](https://open-meteo.com/en/docs). The exam
 The calendar stays synthetic. Allow the initial refresh to finish before checking Today and Weather.
 Keep the server running for the [connected simulator](#connect-the-simulator).
 
+## Live Google Calendar
+
+Use a test account. Follow the [fixture setup](#run-the-fixture-server) through device key creation.
+Enable the Google Calendar API and create a [desktop OAuth client](https://developers.google.com/identity/protocols/oauth2/native-app).
+Save its downloaded JSON as `server/data/credentials.json`. Run these commands from `server/`.
+
+```sh
+chmod 700 data
+chmod 600 data/credentials.json
+./monod -authorize-google
+```
+
+Open the printed link on the same computer within five minutes. Approve read-only event access.
+The temporary callback listens on IPv4 loopback. A successful exchange saves `data/google-token.json` with owner-only permissions.
+Keep both files private. Repeat authorization after revocation, then restart the server.
+
+```sh
+./monod -calendar google -weather open-meteo
+```
+
+The example uses the primary calendar and Lisbon weather.
+Set `MONO_GOOGLE_CALENDARS` to comma-separated calendar IDs to combine calendars from the same account.
+For example, use `primary,shared@example.invalid` with your own shared calendar ID.
+Omit `-weather open-meteo` for synthetic weather. Check Today and Agenda in the [connected simulator](#connect-the-simulator).
+Avoid recording screen contents or printing live dashboard responses.
+
 ## Verification
 
 Apply these checks as the corresponding [build targets](roadmap.md) become available.

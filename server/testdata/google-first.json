@@ -1,0 +1,23 @@
+{
+  "nextPageToken": "more+events",
+  "items": [
+    {"status": "cancelled", "recurringEventId": "series"},
+    {"attendees": [{"self": true, "responseStatus": "declined"}]},
+    {
+      "summary": "Workshop",
+      "attendees": [{"self": false, "responseStatus": "declined"}],
+      "start": {"dateTime": "2026-03-29T08:30:00Z"},
+      "end": {"dateTime": "2026-03-29T09:30:00Z"}
+    },
+    {
+      "summary": "Festival",
+      "start": {"date": "2026-03-28"},
+      "end": {"date": "2026-03-30"}
+    },
+    {
+      "summary": "Yesterday",
+      "start": {"date": "2026-03-28"},
+      "end": {"date": "2026-03-29"}
+    }
+  ]
+}

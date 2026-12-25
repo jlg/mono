@@ -33,6 +33,15 @@ Keep same-day results in memory until local midnight. Restart with empty caches.
 Refresh calendars every 15 minutes and weather hourly. Limit attempts to 15 seconds and retry failures after one minute.
 For example, a calendar timeout leaves yesterday’s events unavailable and today's successful weather unchanged.
 
+### Calendar
+
+Enable [Google Calendar](development.md#live-google-calendar) with read-only event access.
+Request [expanded instances](https://developers.google.com/workspace/calendar/api/v3/reference/events/list) between consecutive Lisbon midnights. Use each instance's actual times after exceptions.
+Exclude cancellations and the owner's declined invitations. Keep all-day dates separate with exclusive ends.
+Show “Busy” for unnamed appointments. Combine configured calendars in one refresh.
+Reject the refresh if any calendar or page fails. Limit each calendar to 16 provider pages.
+Check that the combined agenda fits the [device's 16-page limit](../firmware/src/snapshot.cpp) before publication.
+
 ### Weather
 
 Enable [Open-Meteo](development.md#live-weather) explicitly. Default to Lisbon coordinates and Europe/Lisbon time.
@@ -70,7 +79,7 @@ Unavailable mode starts without a cached result. Empty mode simulates a successf
 
 Keep up to 32 paginated snapshots for five minutes each.
 Expired or evicted cursors return HTTP 410.
-Live provider access belongs to M6. Pairing and persistent settings recovery belong to M8.
+Pairing and persistent settings recovery belong to M8.
 
 ## Assumptions
 
