@@ -143,3 +143,10 @@ A 4,096-byte agenda test used eight all-day titles and eight events with 96-char
 Peak requested JSON storage was 6,214 bytes on the desktop, with a 32 KiB allocation limit.
 This excludes allocator overhead, input, decoded objects, stack and networking.
 The X3 startup image discards unused decoder code. Hardware memory measurements remain pending.
+
+### M5.4 · Detail screens
+
+Fetch Agenda and Weather on demand. Decode each response before requesting the next cursor.
+Keep the previous view until the new snapshot completes. Restart once after cursor expiry.
+Reject repeated cursors, inconsistent snapshots and reversed times. Limit each desktop snapshot to 16 pages.
+Keep all-day titles ahead of timed appointments. Clamp scrolling when a shorter snapshot replaces a longer one.

@@ -141,7 +141,7 @@ private:
     void header(const char* title, bool asleep);
     void today();
     void dashboard(const Cache& data);
-    void list(const View& view);
+    void list(const View& view, const Cache* data);
     void music(int suggestions);
     void playing(const Album& album, bool paused);
 };
@@ -218,26 +218,59 @@ void ScreenPainter::today() {
     text(box(368, 705, 136, 64), "18:12", Body, Align::Right);
 }
 
-void ScreenPainter::list(const View& view) {
+void ScreenPainter::list(const View& view, const Cache* data) {
     const bool weather = view.screen == Screen::Weather;
-    text(box(26, 102, 260, 48), weather ? "Lisbon" : "Thu 24 Dec", Small);
-    const int count = weather ? weatherCount : agendaCount;
-    for (int i = 0; i < count; ++i) {
-        fill(box(504-18*(count-i), 126, 12, i >= view.offset && i < view.offset+rows ? 10 : 2));
+    const Page* page = data ? (weather ? &data->hourly : &data->agenda) : nullptr;
+    const int count = page ? page->count() : (weather ? weatherCount : agendaCount);
+    if (page) {
+        const char* status = page->status == Status::Unavailable ? "Unavailable" :
+                             page->status == Status::Stale ? "Stale" :
+                             weather ? "Hourly" : page->date.c_str();
+        text(box(26, 102, 282, 48), status, Small);
+        if (!count && page->status != Status::Unavailable)
+            text(box(26, 200, 476, 64), weather ? "No forecast" : "No events today", Body);
+        if (count) {
+            auto position = std::to_string(view.offset+1) + " / " + std::to_string(count);
+            text(box(320, 102, 184, 48), position.c_str(), Small, Align::Right);
+        }
+    } else {
+        text(box(26, 102, 260, 48), weather ? "Lisbon" : "Thu 24 Dec", Small);
+        for (int i = 0; i < count; ++i)
+            fill(box(504-18*(count-i), 126, 12, i >= view.offset && i < view.offset+rows ? 10 : 2));
     }
-    for (int i = 0; i < rows; ++i) {
+    for (int i = 0; i < rows && view.offset+i < count; ++i) {
         const int index = view.offset + i;
         const int y = 166 + 120*i;
         rule(y);
         if (weather) {
-            const auto& hour = forecast[index];
+            std::string time, temp, rain;
+            Hour hour;
+            if (page) {
+                const auto& item = page->hours[index];
+                time = item.time.time();
+                temp = std::to_string(item.temp)+"°";
+                rain = std::to_string(item.rain)+"%";
+                hour = {time.c_str(), weatherIcon(item.condition), temp.c_str(), rain.c_str()};
+            } else hour = forecast[index];
             text(box(26, y+6, 126, 114), hour.time, Body);
             icon(hour.icon, 210, y+62, 68);
             text(box(268, y+6, 100, 114), hour.temperature, Body, Align::Right);
             text(box(392, y+6, 112, 114), hour.rain, Small, Align::Right);
         } else {
-            const auto& event = events[index];
-            const bool now = index == active;
+            Event event;
+            std::string time;
+            bool now = false;
+            if (!page) {
+                event = events[index];
+                now = index == active;
+            } else if (size_t(index) < page->allDay.size()) {
+                event = {"All day", page->allDay[index].c_str()};
+            } else {
+                const auto& item = page->events[index-page->allDay.size()];
+                time = item.start.time();
+                event = {time.c_str(), item.title.c_str()};
+                now = item.active(data->instant);
+            }
             if (now && retro) fill(box(24, y, 480, 120));
             if (now && !retro) fill(box(24, y+16, 7, 88));
             text(box(42, y+5, 120, now ? 68 : 114), event.time, Small, Align::Left, now && retro);
@@ -308,7 +341,7 @@ void ScreenPainter::paint(const View& view, const Cache* data) {
     switch (view.screen) {
     case Screen::Today: today(); break;
     case Screen::Weather:
-    case Screen::Agenda: list(view); break;
+    case Screen::Agenda: list(view, data); break;
     case Screen::Music: music(view.suggestions); break;
     case Screen::NowPlaying: playing(albums[view.album], view.paused); break;
     }

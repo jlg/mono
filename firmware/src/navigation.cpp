@@ -3,6 +3,16 @@
 #include <algorithm>
 
 namespace mono {
+void Navigation::setRows(int forecast, int events) {
+    forecastRows = forecast;
+    eventRows = events;
+    int count = current.screen == Screen::Weather ? forecastRows : eventRows;
+    if (current.offset > std::max(0, count - rows)) {
+        current.offset = std::max(0, count - rows);
+        redraw();
+    }
+}
+
 void Navigation::go(Screen screen) {
     current.screen = screen;
     current.offset = 0;
@@ -47,8 +57,8 @@ void Navigation::press(Button button, uint64_t now, const View& visible) {
         return;
     }
     if (arrow) {
-        const int count = current.screen == Screen::Weather ? weatherCount :
-                          current.screen == Screen::Agenda ? agendaCount : 0;
+        const int count = current.screen == Screen::Weather ? forecastRows :
+                          current.screen == Screen::Agenda ? eventRows : 0;
         if (count <= rows) return;
         const int next = std::clamp(current.offset + (button == Button::Up ? -1 : 1), 0, count - rows);
         if (next != current.offset) {

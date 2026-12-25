@@ -1,3 +1,5 @@
+#include "snapshot.h"
+#include "navigation.h"
 #include "cache.h"
 #include "api.h"
 #include <unity.h>
@@ -90,9 +92,30 @@ void dashboardCache() {
     TEST_ASSERT_NULL(cache.upcoming());
 }
 
+void pagination() {
+    Snapshot snapshot;
+    auto first = readBody("examples/agenda.stale.json");
+    TEST_ASSERT_TRUE(snapshot.append(Source::Agenda, first));
+    TEST_ASSERT_EQUAL_STRING("page_2", snapshot.cursor().c_str());
+    TEST_ASSERT_FALSE(snapshot.append(Source::Agenda, first));
+    TEST_ASSERT_FALSE(snapshot.append(Source::Agenda, readBody("examples/agenda.json")));
+    auto second = R"({"status":"stale","updatedAt":"2026-03-29T00:00:00Z","date":"2026-03-29","allDay":["Fair"],"events":[]})";
+    TEST_ASSERT_TRUE(snapshot.append(Source::Agenda, second));
+    TEST_ASSERT_TRUE(snapshot.cursor().empty());
+    TEST_ASSERT_EQUAL_INT(5, snapshot.take().count());
+    Navigation nav;
+    nav.setRows(24, 0);
+    nav.press(Button::Power, 0, {});
+    for (int i = 0; i < 30; ++i) nav.press(Button::Down, 2000+i, {});
+    TEST_ASSERT_EQUAL_INT(19, nav.view().offset);
+    nav.setRows(2, 0);
+    TEST_ASSERT_EQUAL_INT(0, nav.view().offset);
+}
+
 int main() {
     UNITY_BEGIN();
     RUN_TEST(dashboardCache);
+    RUN_TEST(pagination);
     RUN_TEST(contract);
     RUN_TEST(bounds);
     RUN_TEST(fullPage);

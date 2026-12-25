@@ -5,6 +5,7 @@
 namespace mono {
 struct Cache {
     Dashboard today;
+    Page agenda, hourly;
     int64_t instant = 0;
     std::string date, time;
 

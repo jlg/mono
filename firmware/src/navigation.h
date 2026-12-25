@@ -35,10 +35,12 @@ public:
     void press(Button button, uint64_t now, const View& visible);
     const View& view() const { return current; }
     bool poweredOff() const { return off; }
+    void setRows(int forecast, int events);
     void redraw() { ++current.revision; }
 
 private:
     void go(Screen screen);
+    int forecastRows = weatherCount, eventRows = agendaCount;
     Timing timing;
     View current;
     uint64_t lastInput = 0;

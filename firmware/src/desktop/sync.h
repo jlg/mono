@@ -3,6 +3,7 @@
 #include "cache.h"
 #include "client.h"
 #include "navigation.h"
+#include "snapshot.h"
 
 namespace mono {
 class Sync {
@@ -14,8 +15,11 @@ public:
 
 private:
     Client& client;
-    bool pending = false;
-    bool asleep = false;
-    uint64_t due = 0;
+    bool pending = false, asleep = false, restarted = false;
+    Source source = Source::Dashboard;
+    Snapshot snapshot;
+    uint64_t dashboardDue = 0, agendaDue = 0, hourlyDue = 0;
+
+    void finish(Navigation& nav, uint64_t now, const Response& response);
 };
 }
