@@ -11,7 +11,7 @@ namespace mono {
 namespace {
 using namespace freeink::ui;
 
-enum class Icon { Sun, Cloud, Rain, Drop, Sunset, Moon };
+enum class Icon { Sun, Cloud, Rain, Drop, Sunset, Moon, Shuffle };
 struct Hour { const char* time; Icon icon; const char* temperature; const char* rain; };
 constexpr Hour forecast[] = {
     {"09:00", Icon::Sun, "16°", "0%"},
@@ -54,6 +54,14 @@ bool ink(Icon icon, int x, int y) {
     const int a = std::abs(x), b = std::abs(y);
     const int r = x*x + y*y;
     switch (icon) {
+    case Icon::Shuffle: {
+        // Leave a gap in the descending path where the two arrows cross.
+        const int bend = x + 6;
+        if (x >= 26 && std::abs(b-22) <= 45-x) return true;
+        if (std::abs(bend) >= 22) return x <= 32 && std::abs(b-22) <= 5;
+        return std::abs(y+bend) <= 7 ||
+               (std::abs(y+bend) >= 18 && std::abs(y-bend) <= 7);
+    }
     case Icon::Sun:
     case Icon::Sunset:
         if (icon == Icon::Sunset && y >= 0) return y < 8 || (y >= 16 && y < 23 && a < 36);
@@ -208,7 +216,7 @@ void ScreenPainter::music(int suggestions) {
         text(box(110, y+107, 394, 54), album.artist, Body);
         text(box(132*i, 700, 132, 82), number, Body, Align::Center);
     }
-    text(box(396, 700, 120, 82), "Redraw", Small, Align::Center);
+    icon(Icon::Shuffle, 462, 741, 57);
     rule(692);
 }
 

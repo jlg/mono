@@ -78,7 +78,7 @@ This desktop option leaves device settings unchanged. [Compare all ten renders](
 | Space | Short Power. Advance or wake on the same screen. |
 | Up / Down | Navigate within one second of a step. Otherwise scroll Weather or Agenda. |
 | 1 / 2 / 3 | Select the corresponding album on Music. |
-| 4 | Redraw albums on Music or return from Now Playing. |
+| 4 | Shuffle album suggestions on Music or return from Now Playing. |
 | 1 on Now Playing | Pause or resume simulated playback. |
 | F1 / F2 / F3 | Advance ten minutes, one hour or to the next 06:00. |
 | P | Simulate long Power and exit. |
@@ -86,7 +86,7 @@ This desktop option leaves device settings unchanged. [Compare all ten renders](
 
 The local simulation starts at 09:00 and uses fixed 24-hour days.
 Time jumps advance inactivity and pending transfers. They never count as user input.
-Screen data stays fixed. Redraw alternates between two synthetic album sets. No server or MPD connection is required.
+Screen data stays fixed. The shuffle icon alternates between two synthetic album sets. No server or MPD connection is required.
 
 With a two-second delay, press Space, Up, Up about 150 ms apart. Music should appear after Weather, skipping the intermediate Today frame.
 Press F1 and wait for the moon. Space should remove it without leaving Music.

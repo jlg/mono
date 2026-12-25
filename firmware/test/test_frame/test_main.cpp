@@ -77,6 +77,20 @@ void test_all_screens_and_sleep_overlay() {
     }
 }
 
+void test_shuffle_icon_above_fourth_button() {
+    View view;
+    view.screen = Screen::Music;
+    for (auto theme : {Theme::Swiss, Theme::Retro}) {
+        drawView(frame, view, theme);
+        // Two separate arrowheads with a clear gap between them.
+        TEST_ASSERT_TRUE(hasInk(477, 725, 12, 8));
+        TEST_ASSERT_TRUE(hasInk(477, 750, 12, 8));
+        TEST_ASSERT_FALSE(hasInk(477, 740, 12, 3));
+        TEST_ASSERT_FALSE(hasInk(396, 700, 36, 82));
+        TEST_ASSERT_FALSE(hasInk(492, 700, 36, 82));
+    }
+}
+
 void test_long_titles_stay_in_their_rows() {
     for (auto theme : {Theme::Swiss, Theme::Retro}) {
         View view;
@@ -120,6 +134,7 @@ int main() {
     RUN_TEST(test_portrait_mapping);
     RUN_TEST(test_startup_frame);
     RUN_TEST(test_all_screens_and_sleep_overlay);
+    RUN_TEST(test_shuffle_icon_above_fourth_button);
     RUN_TEST(test_long_titles_stay_in_their_rows);
     RUN_TEST(test_portuguese_glyphs);
     return UNITY_END();

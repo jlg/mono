@@ -54,7 +54,7 @@ def header(directory):
     yield "namespace mono::fonts {"
     for theme, face, sizes in [
         ("swiss", "DejaVuSans-Bold.ttf", [(27, 1), (35, 1), (48, 1), (145, 1)]),
-        ("retro", "DejaVuSansMono-Bold.ttf", [(14, 2), (17, 2), (15, 3), (19, 8)]),
+        ("retro", "DejaVuSansMono-Bold.ttf", [(27, 1), (34, 1), (22, 2), (19, 8)]),
     ]:
         for role, (size, scale) in zip(["Small", "Body", "Title", "Clock"], sizes):
             yield from font_data(directory / face, theme + role, size, scale)

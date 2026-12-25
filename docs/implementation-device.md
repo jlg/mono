@@ -33,7 +33,9 @@ Keep input responsive during network requests and display transfers. Preserve th
 
 Pass the theme separately from navigation state. Use [the simulator switch](development.md#interactive-simulator) to preview each theme.
 Both themes render the same fixtures, sleep indicator and button positions.
-Swiss uses DejaVu Sans Bold. Retro enlarges small DejaVu Sans Mono Bold bitmaps with integer scaling.
+Swiss uses DejaVu Sans Bold. Retro uses DejaVu Sans Mono Bold.
+Render small Retro labels and body text at native resolution for readability.
+Use 2× pixels for Retro titles and 8× pixels for the clock.
 Text fonts include Latin-1 letters. Clock fonts contain digits and a colon.
 Agenda titles wrap to two lines. Other titles use one line. Truncate overflow with an ellipsis.
 The record stands in for missing album artwork.

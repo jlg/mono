@@ -37,8 +37,10 @@ Music must work when the assistant server is down.
 | Today | Include conditions, temperature range, rain chance and sunset. Show “All done for today” after the last appointment. |
 | Weather | Show hourly conditions, temperature and rain chance. Scroll with Up and Down. |
 | Agenda | List today's events chronologically. Separate all-day events and mark the active appointment. |
-| Music | Offer three distinct random albums. Align three numbered play actions and a redraw action with the front buttons. |
+| Music | Offer three distinct random albums. Align three numbered play actions and a shuffle icon with the front buttons. |
 | Now Playing | Show track, artist, album and artwork when available. Offer pause/resume and return to albums. |
+
+The shuffle icon refreshes album suggestions. Playback order stays unchanged.
 
 **Selecting an album replaces the moOde queue.** Play the entire album in order. Never offer individual tracks.
 
