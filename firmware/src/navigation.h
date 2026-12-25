@@ -35,7 +35,7 @@ public:
     void press(Button button, uint64_t now, const View& visible);
     const View& view() const { return current; }
     bool poweredOff() const { return off; }
-    void setRows(int forecast, int events);
+    void setRows(int forecast, int events, int elapsedHours = 0);
     void redraw() { ++current.revision; }
 
 private:
@@ -45,6 +45,6 @@ private:
     View current;
     uint64_t lastInput = 0;
     uint64_t navigateUntil = 0;
-    bool off = false;
+    bool off = false, idleReset = false;
 };
 }

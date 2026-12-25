@@ -174,10 +174,10 @@ void ScreenPainter::dashboard(const Cache& data) {
         if (retro) fill(box(24, 340, 480, 66));
         text(box(32, 340, 468, 66), event->title.c_str(), Title, Align::Left, retro);
     } else {
-        const bool unknown = d.calendar.status == Status::Unavailable || !d.next.title.empty();
+        const bool unknown = data.calendarStatus() == Status::Unavailable;
         text(box(26, 326, 476, 66), unknown ? "Calendar unavailable" : "All done for today", Body);
     }
-    if (d.calendar.status == Status::Stale)
+    if (data.calendarStatus() == Status::Stale)
         text(box(26, 410, 476, 48), "Calendar - stale", Small);
     rule(473);
     if (d.weather.status == Status::Unavailable) {

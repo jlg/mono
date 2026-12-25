@@ -3,12 +3,14 @@
 #include <algorithm>
 
 namespace mono {
-void Navigation::setRows(int forecast, int events) {
+void Navigation::setRows(int forecast, int events, int elapsedHours) {
     forecastRows = forecast;
     eventRows = events;
     int count = current.screen == Screen::Weather ? forecastRows : eventRows;
-    if (current.offset > std::max(0, count - rows)) {
-        current.offset = std::max(0, count - rows);
+    int offset = current.offset - (current.screen == Screen::Weather ? elapsedHours : 0);
+    offset = std::clamp(offset, 0, std::max(0, count - rows));
+    if (current.offset != offset) {
+        current.offset = offset;
         redraw();
     }
 }
@@ -27,9 +29,10 @@ void Navigation::tick(uint64_t now, bool morning) {
         navigateUntil = 0;
         ++current.revision;
     }
-    if (morning || idle >= timing.resetMs) {
+    if (morning || (!idleReset && idle >= timing.resetMs)) {
+        idleReset = true;
         navigateUntil = 0;
-        if (current.screen != Screen::Today) go(Screen::Today);
+        if (current.screen != Screen::Today || current.asleep) go(Screen::Today);
     }
 }
 
@@ -42,12 +45,14 @@ void Navigation::press(Button button, uint64_t now, const View& visible) {
     }
     if (current.asleep) {
         if (button == Button::Power) {
+            idleReset = false;
             lastInput = now;
             current.asleep = false;
             ++current.revision;
         }
         return;
     }
+    idleReset = false;
     lastInput = now;
     const bool arrow = button == Button::Up || button == Button::Down;
     if (button == Button::Power || (arrow && now < navigateUntil)) {

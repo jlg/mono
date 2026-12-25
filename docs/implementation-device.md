@@ -164,6 +164,13 @@ The R key requests a data refresh. Settings and pairing remain outside this simu
 Cache validated responses in memory for the session. Preserve each usable source independently during failures.
 Show stale labels on cached information. Show unavailable when a source has no usable data.
 Advance server time locally using the supplied offset transition. Recalculate the next 06:00 reset in local time.
-Discard expired daily views and forecasts. A successful response anchors the simulated clock to server time again.
+A sleeping reset advances cached time and expires old data before drawing Today. It makes no requests.
+A successful response anchors the simulated clock to server time again.
+
+Use a complete same-day agenda when the dashboard calendar is stale and the agenda is at least as recent.
+An empty or exhausted agenda means no remaining appointments. Never restore an older appointment in that case.
+Remove each forecast hour when it ends. Keep the first visible hour in place while possible.
+For example, when two hours expire, a scroll offset of three becomes one.
+Redraw only when visible data changes. Repeated stale responses leave the display alone.
 
 The [integration check](development.md#integration-check) verifies recovery with synthetic providers and a stalled connection.

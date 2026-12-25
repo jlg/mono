@@ -1,5 +1,6 @@
 #include "cache.h"
 
+#include <algorithm>
 #include <ctime>
 
 namespace mono {
@@ -48,11 +49,26 @@ uint64_t Cache::untilMorning(uint64_t ms) const {
     return delay + (target - localSeconds(ms + delay))*1000;
 }
 
-bool Cache::tick(uint64_t ms) {
-    if (today.now.local.empty()) return false;
+bool Cache::clockChanged(uint64_t ms) const {
+    return !today.now.local.empty() && instant != today.now.instant + static_cast<int64_t>((ms - synced) / 1000);
+}
+
+void Cache::expireHours() {
+    auto& hours = hourly.hours;
+    auto first = std::find_if(hours.begin(), hours.end(), [&](const Forecast& hour) {
+        return hour.time.instant + 3600 > instant;
+    });
+    if (first == hours.begin()) return;
+    if (first == hours.end()) hourly = {};
+    else hours.erase(hours.begin(), first);
+}
+
+void Cache::tick(uint64_t ms) {
+    if (today.now.local.empty()) return;
     auto previous = instant;
     instant = today.now.instant + static_cast<int64_t>((ms - synced) / 1000);
-    if (!time.empty() && previous/60 == instant/60 && ms != synced) return false;
+    expireHours();
+    if (!time.empty() && previous/60 == instant/60 && ms != synced) return;
     std::time_t local = localSeconds(ms);
     std::tm civil{};
     gmtime_r(&local, &civil);
@@ -61,21 +77,31 @@ bool Cache::tick(uint64_t ms) {
     date.assign(stamp, 10);
     time.assign(stamp+11, 5);
     if (agenda.date != date) agenda = {};
-    if (!hourly.hours.empty() && hourly.hours.back().time.instant + 3600 <= instant) hourly = {};
     if (date != today.now.local.substr(0, 10)) {
         today.calendar = {};
         today.weather = {};
         today.current = {};
         today.next = {};
     }
-    return true;
+}
+
+bool Cache::useAgenda() const {
+    return today.calendar.status != Status::Fresh && agenda.status != Status::Unavailable &&
+           agenda.cursor.empty() && agenda.date == date && agenda.updated.instant >= today.calendar.updated.instant;
+}
+
+Status Cache::calendarStatus() const {
+    if (useAgenda()) return agenda.status;
+    // A dashboard only knows one future event. Its end tells us nothing about later events.
+    if (!upcoming() && !today.next.title.empty()) return Status::Unavailable;
+    return today.calendar.status;
 }
 
 const Appointment* Cache::upcoming() const {
-    if (today.calendar.status == Status::Stale && agenda.date == date &&
-        agenda.updated.instant >= today.calendar.updated.instant) {
+    if (useAgenda()) {
         for (const auto& event : agenda.events)
             if (event.end.instant > instant) return &event;
+        return nullptr;
     }
     if (today.current.active(instant)) return &today.current;
     if (today.next.end.instant > instant && !today.next.title.empty()) return &today.next;
