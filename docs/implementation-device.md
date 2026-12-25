@@ -192,7 +192,8 @@ The [desktop client](development.md#connect-the-simulator) polls libcurl without
 Use one verified loopback connection at a time. Limit each request to four seconds.
 Read the dashboard every minute while awake. Refresh visible details every minute.
 Retry failed or stale reads after ten seconds. Sleep cancels the active transfer. Wake requests fresh data.
-The R key requests a data refresh. Settings and pairing remain outside this simulation.
+The R key currently rereads the local API. Settings and pairing remain outside this simulation.
+The [manual refresh follow-up](roadmap.md#manual-provider-refresh) covers forced provider updates, stale markers and vigorous shaking.
 
 Cache validated responses in memory for the session. Preserve each usable source independently during failures.
 Show stale labels on cached information. Show unavailable when a source has no usable data.

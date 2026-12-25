@@ -118,6 +118,11 @@ Test partial outages, expired credentials, interrupted rotation, configuration r
 
 ## TBD
 
+### Manual provider refresh
+
+The [M6 follow-up](roadmap.md#manual-provider-refresh) would let the device trigger both workers before cache expiry.
+Choose an authenticated endpoint or HTTP header and define how clients recognize each completed refresh.
+
 ### Devices and provisioning (M8)
 
 - Should one server support multiple handhelds? Which provider data can they share?

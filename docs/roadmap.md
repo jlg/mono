@@ -35,6 +35,22 @@ The M1–M5 results below predate the hardware change.
 | M6.3 · Calendar | [Google Calendar](development.md#live-google-calendar) tests covered authorization, token refresh, expanded instances, cancellations and declined invitations. |
 | M6.4 · Integration | Both themes passed with simulated providers, a failed calendar page and recovery to an empty agenda. |
 
+### Manual provider refresh
+
+**M6 follow-up · Planned.** Press `R` in the connected simulator or shake the awake Classic vigorously to request a refresh.
+Have `monod` fetch calendar and weather immediately, even when its caches are fresh. Keep routine polling and wake behaviour unchanged.
+
+Keep the current view visible and mark its cached data stale immediately.
+Clear each stale marker only after the device receives and validates the corresponding successful refresh.
+An earlier cached response cannot clear the marker. Keep it after a failure, even if the other provider succeeds.
+
+For example, press `R` on Today with fresh caches. Simulate a calendar timeout and a successful weather update.
+Weather should become fresh while the cached appointment stays stale until calendar recovery.
+Test both themes, then [verify shake detection](spikes/xteink-x4-classic.md#motion-and-connectivity) on hardware.
+
+**Open protocol questions.** Use a dedicated authenticated endpoint or an HTTP request header?
+How should the device identify completion without waiting on provider calls in the HTTP handler?
+
 ### Work that can continue before delivery
 
 - **M6 verification.** Confirm live forecasts and recurring appointments with an authorized test account. Keep live checks opt-in.
