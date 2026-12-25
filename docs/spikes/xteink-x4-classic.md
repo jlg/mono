@@ -120,7 +120,7 @@ SDL_VIDEODRIVER=dummy .pio/build/desktop/program --once --theme retro
 ```
 
 These smoke tests used the [fixed X3 geometry](../../firmware/src/frame.h). We did not build Mono for the S3.
-Use one Classic layout after the port. The Classic loses 48 horizontal pixels and gains eight vertical pixels.
+Use one Classic layout after the [planned port](../x4-classic-port.md). The Classic loses 48 horizontal pixels and gains eight vertical pixels.
 Check text wrapping, artwork and bottom button alignment in both themes.
 
 ## Motion and connectivity

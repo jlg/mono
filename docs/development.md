@@ -34,7 +34,7 @@ The [PlatformIO manifest](../firmware/platformio.ini) selects dependencies. Git 
 | PlatformIO native | `native@1.2.1` |
 | Unity (native tests) | `throwtheswitch/Unity@2.6.1` |
 | PioArduino ESP32 platform | [55.03.37 archive](https://github.com/pioarduino/platform-espressif32/releases/download/55.03.37/platform-espressif32.zip) |
-| Arduino ESP32 / RISC-V GCC | 3.3.7 / 14.2.0+20251107, supplied by the platform |
+| Arduino ESP32 / RISC-V GCC (legacy X3 build) | 3.3.7 / 14.2.0+20251107, supplied by the platform |
 | [FreeInk SDK and UI](https://github.com/Free-Ink/freeink-sdk/tree/4aee76c9d865acfadceb27cd3d44c725b46d9f57) | `4aee76c9d865acfadceb27cd3d44c725b46d9f57` |
 | SdFat | `greiman/SdFat@2.3.1` |
 | ArduinoJson | `bblanchon/ArduinoJson@7.4.2` |
@@ -44,7 +44,9 @@ The [desktop spike](spikes/freeinkui-desktop-rendering.md) documents a compiler 
 
 ## Firmware builds
 
-The current checks cover X3 geometry and a legacy startup build. The [Classic port](adrs/0009-x4-classic.md) is pending.
+**Current checkout · Build only.** The simulator uses 528 × 792 and the startup image targets the ESP32-C3.
+Never flash these artifacts to the Classic. The [migration plan](x4-classic-port.md) lists the future Xtensa build and checks.
+The X3 commands below remain necessary until the helper and manifest change together.
 
 Run `tools/check_firmware.sh` after setup. It takes no arguments and stops on the first failure.
 Allow network access for the first build. PlatformIO caches packages under `~/.platformio`.
@@ -101,9 +103,6 @@ The headless `--once` check draws Today and exits.
 Native tests replay the [navigation cases](spikes/navigation-under-refresh.md) across four simulated display delays.
 SDL tests verify keyboard input and window restoration during transfers.
 
-**Build only. Do not flash.** The generic ESP32-C3 board uses Arduino's `default.csv` test layout.
-Never flash that build to the Classic. Verify the Classic controller, backup, recovery and partitions during M9.
-
 ### Regenerate theme fonts
 
 Normal builds use the checked-in [bitmap fonts](../firmware/src/fonts/themes.h).
@@ -121,7 +120,9 @@ tools/check_firmware.sh
 
 ### M1 baseline
 
-The startup screen uses one 52,272-byte framebuffer. PlatformIO reported 16,384 bytes of static RAM, excluding that frame.
+**Historical X3 results.** The generic ESP32-C3 board used Arduino's `default.csv` test layout.
+
+The startup screen used one 52,272-byte framebuffer. PlatformIO reported 16,384 bytes of static RAM, excluding that frame.
 The ELF contained the shared renderer, input handler and both UC8253 and UC8279d drivers.
 
 | Application image | Slot | Capacity in bytes | Remaining bytes |
@@ -129,8 +130,8 @@ The ELF contained the shared renderer, input handler and both UC8253 and UC8279d
 | 393,984 bytes | app0 | 1,310,720 | 916,736 |
 | 393,984 bytes | app1 | 1,310,720 | 916,736 |
 
-This build omits production fonts, networking and storage operations.
-The [combined spike](spikes/memory-budget.md) still exceeds these slots. Runtime heap and physical device limits remain unverified.
+This build omitted production fonts, networking and storage operations.
+The [combined spike](spikes/memory-budget.md) exceeded those sample slots. Neither measurement predicts Classic memory use.
 
 ## Run the fixture server
 
@@ -168,7 +169,7 @@ Apply these checks as the corresponding [build targets](roadmap.md) become avail
 
 - **Go:** Format changed files with `gofmt`. Run `go test ./...` and `go vet ./...` from the server module.
   Run `go test -race ./...` on a supported host after concurrency changes.
-- **Firmware:** Run headless tests, exercise both themes in the simulator and check the available cross-build.
+- **Firmware:** Run `tools/check_firmware.sh`. Repeat the [integration check](#integration-check) after simulator or shared behaviour changes.
   Follow the [device validation plan](implementation-device.md#validation-plan) and check each image below.
 - **Protocol:** Test clients and server with shared examples covering missing data, unknown fields and malformed responses.
 - **Helpers:** Document inputs and usage here. Return a nonzero exit code on failure.
@@ -199,7 +200,7 @@ Exit codes are 0 for fit, 1 for overflow and 2 for input errors.
 Keep the size check separate from runtime RAM measurements.
 
 **A successful check covers size only.** Confirm the device layout and recovery procedure before flashing.
-The [combined spike](spikes/memory-budget.md) exceeded the sample slot despite a successful build.
+For the Classic, compare the [stock image layout](spikes/xteink-x4-classic.md#desktop-inspection) with the actual device during M9.
 
 ## Connect the simulator
 

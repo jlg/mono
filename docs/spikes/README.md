@@ -1,9 +1,11 @@
 # mono — Spike index
 
+The [X4 Classic migration plan](../x4-classic-port.md) covers work before and after delivery.
+Preserve X3 measurements as historical results. Record new measurements against the actual board and build.
+
 ## Before ordering · 24 December 2026
 
-**No X3 required for spikes 01–10.** Partial results cover only the checks described in each report.
-Prioritize memory and input responsiveness. Music library scale can wait.
+Spikes 01–10 required no physical reader. Partial results cover only the checks described in each report.
 
 | Spike | Status | Evidence or dependency |
 |---|---|---|
@@ -24,10 +26,10 @@ Prioritize memory and input responsiveness. Music library scale can wait.
 
 | Spike | Hardware checks |
 |---|---|
-| 11 Firmware recovery | Identify the controller and partition layout. Verify backup and recovery before testing firmware. |
+| 11 Firmware recovery | Verify security settings, private backup, recovery and partition layout before writing. Confirm controller and stock restoration. |
 | 12 Display and input | Measure refresh latency, ghosting, missed presses, label alignment and readability. |
 | 13 Power management | Verify timed wake, Power wake, retained screens, standby current and Wi-Fi reconnect time. |
-| 14 Runtime memory | Measure minimum free heap, largest contiguous block and task stack margins under realistic loads. |
+| 14 Runtime memory | Measure internal SRAM and PSRAM separately. Record minimum free bytes, largest blocks and task stack margins under load. |
 
 Test cached settings and direct playback during an assistant server outage.
 

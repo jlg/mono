@@ -49,7 +49,7 @@ The shuffle icon refreshes album suggestions. Playback order stays unchanged.
 ### Switchable themes
 
 Select the theme on the server. Both themes share controls, information and behaviour.
-These mockups show Today above Now Playing. The record represents placeholder artwork.
+These concept mockups show Today above Now Playing. The record represents placeholder artwork.
 
 | Swiss | Retro |
 |---|---|
@@ -58,6 +58,7 @@ These mockups show Today above Now Playing. The record represents placeholder ar
 
 [Compare the simulator screens](design/simulator.png) with Swiss above Retro.
 Each row shows Today, Weather, Agenda, Music and Now Playing.
+This preview uses the earlier 528 × 792 layout. The [Classic port](x4-classic-port.md) will replace it after reviewing both themes.
 
 ### Navigation and sleep
 
@@ -85,8 +86,7 @@ Ordinary wake-ups and morning resets keep the cached settings.
 ## Suggestions
 
 - Start with Swiss as the default theme.
-- Test both themes and controls before delivery with the [desktop simulator](implementation-device.md#desktop-simulator).
-  Share the handheld's renderer and application logic.
+- Check both themes at 480 × 800 in the [desktop simulator](implementation-device.md#desktop-simulator) before hardware testing.
 
 ## TBD
 

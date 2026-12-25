@@ -27,7 +27,7 @@ Check the original number syntax during decoding. JSON Schema alone cannot enfor
 These initial budgets cover the complete uncompressed body, including optional fields and whitespace.
 Examples use indentation for reading. Minify them for transmission.
 Bound reads even without Content-Length. Reject oversized or malformed responses and retain the last usable cache.
-Decode pages incrementally. Verify memory use during [hardware testing](../../docs/spikes/memory-budget.md).
+Decode pages incrementally. Measure both memory pools during [Classic hardware testing](../../docs/spikes/README.md).
 
 ## Authentication and settings
 

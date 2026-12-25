@@ -1,5 +1,8 @@
 # mono — Device
 
+The [X4 Classic migration plan](x4-classic-port.md) tracks the gap between this specification and current builds.
+The handheld target is the ESP32-S3 Classic. Keep one shared 480 × 800 portrait layout.
+
 ## Design principles
 
 **Use local services only.** Keep every screen readable while offline.
@@ -67,7 +70,16 @@ Returning to Today never changes playback.
 - moOde accepts MPD connections from the handheld. Album tags or folders identify complete releases.
 - The hardware can retain state and wake on a timer or Power press.
 
+## Classic hardware
+
+Use the [pinned FreeInk Classic profile](../firmware/vendor/freeink-sdk/docs/xteink-x4c-support.md) for board power, digital buttons and panel selection.
+Keep SSD1677, UC8179 and UC8279 detection. Verify panel orientation and lower button order on the delivered unit.
+The [hardware evaluation](spikes/xteink-x4-classic.md) reports 16 MiB flash and 8 MiB PSRAM. Confirm both during bring-up.
+Keep essential data recoverable across sleep. Treat optional artwork as disposable under memory pressure.
+
 ## Investigation findings
+
+The following results describe the original X3 investigation.
 
 - [CrossPoint Simulator](https://github.com/crosspoint-reader/crosspoint-simulator/blob/main/FORKING.md) replaces CrossPoint's hardware layer. Its interfaces must match the reader firmware.
 - The MIT-licensed [FreeInk SDK](https://github.com/Free-Ink/freeink-sdk) provides display, input, battery and microSD libraries.
@@ -76,8 +88,7 @@ Returning to Today never changes playback.
 
 **Verified:** Both desktop builds rendered identical samples. The same renderer cross-compiled for ESP32-C3 with both X3 display drivers.
 See the [spike results](spikes/README.md) for test methods, previews, memory figures and the compiler warning workaround.
-Physical X3 behaviour remains unverified.
-The [combined build](spikes/memory-budget.md) exceeded the sample app slot. Verify the actual flash layout before flashing.
+The [combined build](spikes/memory-budget.md) exceeded the C3 sample app slot. That result applies only to the sample layout.
 
 ## Build decisions
 
@@ -86,7 +97,7 @@ The current builds and previews still use X3 geometry.
 
 ### Desktop simulator
 
-Use an [independent SDL2 simulator](adrs/0002-desktop-simulator.md) and [shared FreeInkUI renderer](adrs/0003-shared-renderer.md).
+Keep the [independent SDL2 simulator](adrs/0002-desktop-simulator.md) and [shared FreeInkUI renderer](adrs/0003-shared-renderer.md).
 Follow the [development setup and image checks](development.md).
 
 | PlatformIO environment | Purpose |
@@ -94,6 +105,7 @@ Follow the [development setup and image checks](development.md).
 | `desktop` | Native C++17 executable with SDL2, keyboard input, local files, host networking and a controllable clock |
 | `native` | Headless tests with simulated time, power and network failures |
 | `xteink-x3` | Legacy ESP32-C3 startup check only |
+| `xteink-x4-classic` | Planned replacement for the legacy environment. Unavailable until the port lands. |
 
 The [M2 simulator](development.md#interactive-simulator) runs the shared navigation logic with synthetic screens.
 At exactly 1,000 ms, the default navigation window has closed.
@@ -106,7 +118,8 @@ Share navigation, themes, rendering and protocol logic across targets.
 Isolate display, input, storage, network, clock and power behind small interfaces.
 Keep Arduino, FreeInk hardware drivers and SDL2 inside platform adapters.
 
-Use one packed 480 × 800 frame on the Classic and simulator after the port. It needs **48,000 bytes**.
+Use one packed frame on the Classic and simulator after the port.
+The native 800 × 480 buffer uses 100 bytes per row and **48,000 bytes** total.
 Prefer drawing directly into the driver's buffer. Account for the panel's landscape orientation.
 Make buffer ownership explicit. Reuse bounded storage across redraws.
 Expand pixels for SDL2 only on the desktop.
@@ -147,7 +160,7 @@ Native tests use the shared [v1 examples](../protocol/v1/README.md) and invalid 
 A 4,096-byte agenda test used eight all-day titles and eight events with 96-character titles.
 Peak requested JSON storage was 6,214 bytes on the desktop, with a 32 KiB allocation limit.
 This excludes allocator overhead, input, decoded objects, stack and networking.
-The X3 startup image discards unused decoder code. Hardware memory measurements remain pending.
+Measure decoder allocations on the Classic with networking active. The startup build alone cannot establish runtime costs.
 
 ### Detail screens
 

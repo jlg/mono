@@ -3,14 +3,17 @@
 **Goal:** Validate the handheld experience on a workstation before testing physical hardware.
 The [spikes](spikes/README.md) established feasibility. The [v1 contract](../protocol/v1/README.md) includes schemas, examples and initial response limits.
 
-## Before hardware arrives
+## Progress before delivery
+
+**Handheld work:** Follow the [X4 Classic migration plan](x4-classic-port.md). Keep the existing simulator usable throughout the port.
+The M1–M5 results below predate the hardware change.
 
 **M1 complete.** All three [build checks](development.md#firmware-builds) passed against the pinned dependencies.
-**M4 complete.** The [fixture server](development.md#run-the-fixture-server) is ready for simulator integration.
 **M2 complete.** The [interactive simulator](development.md#interactive-simulator) supports navigation, delayed refresh, sleep and wake.
 **M3 complete.** [Swiss and Retro](design/simulator.png) render all five screens, including long titles and accented text.
+**M4 complete.** The [fixture server](development.md#run-the-fixture-server) serves synthetic data.
 **M5 complete.** The [connected simulator](development.md#connect-the-simulator) handles paginated data, outages and automatic recovery.
-**Next is M6.** Integrate calendar and weather providers. Keep live checks opt-in.
+**Next server milestone · M6.** Integrate calendar and weather providers. Keep live checks opt-in.
 
 | Milestone | Done when |
 |---|---|
@@ -28,17 +31,18 @@ M7 can start independently. A music adapter remains optional.
 
 ## X4 Classic port · Before delivery
 
-The ordered [X4 Classic (V2)](adrs/0009-x4-classic.md) is the handheld target. M1–M5 results cover the earlier builds.
-Replace the startup build and size check with ESP32-S3 equivalents. Verify both themes and controls at 480 × 800.
+- Replace the X3 startup build with one ESP32-S3 target. Check the application against both Classic slots.
+- Verify all five screens and controls at 480 × 800 in both themes. Refresh the simulator comparison.
+- Repeat native, desktop and connected tests. Record Classic build results separately from hardware measurements.
 
 ## Physical X4 Classic required
 
-**Do not flash the combined spike image.** It exceeds the [sample app slot](spikes/memory-budget.md) by 44,032 bytes.
+Use only Classic images. The [inspected stock layout](spikes/xteink-x4-classic.md#desktop-inspection) remains provisional until checked against the delivered device.
 
 | Milestone | Done when |
 |---|---|
-| M9 · Bring-up | Verify controller, backup, recovery and partition layout before flashing. Check the final image against actual slots. |
-| M10 · Validation | Measure display latency, missed input, ghosting, sleep current, timed wake and peak heap under load. |
+| M9 · Bring-up | Verify recovery and actual slots before writing. Confirm panel orientation, startup, buttons and stock restoration. |
+| M10 · Validation | Run shared screens on the Classic. Measure latency, missed input, ghosting, sleep current, wake behaviour and both memory pools. |
 
 Record results under [spikes 11–14](spikes/README.md). Revisit memory and battery tradeoffs using measured results.
 

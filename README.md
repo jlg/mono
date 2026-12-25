@@ -9,4 +9,12 @@ The goal is to check your day and choose music without reaching for your phone.
 
 The handheld stays on your home network. A local server fetches calendar and weather updates.
 
-**Status** · X4 Classic port pending. M1 builds verified on the original targets. [M4 fixture server available](docs/development.md#run-the-fixture-server). [M2 simulator available](docs/development.md#interactive-simulator). [M3 themes available](docs/design/simulator.png). [M5 simulator integration available](docs/development.md#connect-the-simulator). Provider integration comes next. [Screen mockups](docs/design.md) · [Roadmap](docs/roadmap.md) · [Developer setup](docs/development.md)
+## Status
+
+The X4 Classic is on order. The [firmware migration plan](docs/x4-classic-port.md) covers the ESP32-S3 build and 480 × 800 layout.
+The existing handheld build targets the X3. Never flash it to the Classic.
+
+The [desktop simulator](docs/development.md#interactive-simulator) runs both themes at the earlier resolution.
+Use the [fixture server](docs/development.md#run-the-fixture-server) to [test connected mode](docs/development.md#connect-the-simulator).
+
+[Product design](docs/design.md) · [Roadmap](docs/roadmap.md) · [Developer setup](docs/development.md)
