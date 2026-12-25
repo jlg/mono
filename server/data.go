@@ -40,7 +40,7 @@ type forecast struct {
 
 // Fixture providers are synchronous and local. The caller serializes cache access.
 type cache[T any] struct {
-	load    func(time.Time) (T, error)
+	fixture func(time.Time) (T, error)
 	ttl     time.Duration
 	updated time.Time
 	value   T
@@ -52,20 +52,28 @@ type freshness struct {
 	Updated *time.Time `json:"updatedAt,omitempty"`
 }
 
+func (c *cache[T]) record(now time.Time, value T, err error) {
+	c.failed = err != nil
+	if err == nil {
+		c.updated, c.value = now, value
+	}
+}
+
+func (c *cache[T]) usable(now time.Time) bool {
+	return !c.updated.IsZero() && !now.Before(c.updated) && c.updated.Format(time.DateOnly) == now.Format(time.DateOnly)
+}
+
 func (c *cache[T]) read(now time.Time) (freshness, *T) {
-	sameDay := c.updated.Format(time.DateOnly) == now.Format(time.DateOnly)
-	if !sameDay || c.updated.IsZero() || now.Before(c.updated) || now.Sub(c.updated) >= c.ttl || c.failed {
-		value, err := c.load(now)
-		c.failed = err != nil
-		if err == nil {
-			c.updated, c.value = now, value
-		} else if !sameDay || c.updated.IsZero() || now.Before(c.updated) {
-			return freshness{Status: "unavailable"}, nil
-		}
+	if c.fixture != nil && (!c.usable(now) || now.Sub(c.updated) >= c.ttl || c.failed) {
+		value, err := c.fixture(now)
+		c.record(now, value, err)
+	}
+	if !c.usable(now) {
+		return freshness{Status: "unavailable"}, nil
 	}
 	updated := c.updated
 	status := "fresh"
-	if c.failed {
+	if c.failed || now.Sub(updated) >= c.ttl {
 		status = "stale"
 	}
 	value := c.value

@@ -27,7 +27,7 @@ func TestCacheLifecycle(t *testing.T) {
 	if later.Calendar.Current != nil || later.Calendar.Next.Title != "Reunião São João" || !later.Weather.Updated.Equal(*now) {
 		t.Fatal("did not advance cached events or refresh weather")
 	}
-	s.calendar.load = func(t time.Time) (agenda, error) { return forDay(t, nil, nil), nil }
+	s.calendar.fixture = func(t time.Time) (agenda, error) { return forDay(t, nil, nil), nil }
 	empty := s.dashboard(*now)
 	if empty.Calendar.Status != "fresh" || empty.Calendar.Current != nil || empty.Calendar.Next != nil || !empty.Calendar.Updated.Equal(*now) {
 		t.Fatal("recovery")

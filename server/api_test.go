@@ -72,7 +72,7 @@ func TestSharedExamples(t *testing.T) {
 	match(t, request(t, s, agendaPath, "", 200).Body.String(), "agenda")
 	match(t, request(t, s, configPath, "", 200).Body.String(), "settings")
 	offline(&s.weather, *now, false)
-	s.calendar.load = func(t time.Time) (agenda, error) { return forDay(t, nil, nil), nil }
+	s.calendar.fixture = func(t time.Time) (agenda, error) { return forDay(t, nil, nil), nil }
 	s.calendar.updated = time.Time{}
 	match(t, request(t, s, agendaPath, "", 200).Body.String(), "agenda.empty")
 	*now = now.Add(5 * time.Minute)
@@ -240,7 +240,7 @@ func TestConfig(t *testing.T) {
 
 func TestSnapshots(t *testing.T) {
 	s, now := setup(t)
-	s.calendar.load = func(now time.Time) (agenda, error) {
+	s.calendar.fixture = func(now time.Time) (agenda, error) {
 		var titles []string
 		var events []appointment
 		for i := range 19 {

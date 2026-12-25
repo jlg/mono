@@ -62,8 +62,8 @@ func newServer(key string, now func() time.Time) *server {
 	s := &server{
 		auth:     "Bearer " + key,
 		now:      now,
-		calendar: cache[agenda]{load: fixtureCalendar, ttl: 15 * time.Minute},
-		weather:  cache[forecast]{load: fixtureWeather, ttl: time.Hour},
+		calendar: cache[agenda]{fixture: fixtureCalendar, ttl: 15 * time.Minute},
+		weather:  cache[forecast]{fixture: fixtureWeather, ttl: time.Hour},
 		desired:  settings{7, "swiss", 1000, 600, 3600, "06:00", address{"moode.local", 6600}},
 	}
 	mux := http.NewServeMux()
@@ -92,6 +92,8 @@ type dashboard struct {
 }
 
 func (s *server) dashboard(now time.Time) dashboard {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	cal, a := s.calendar.read(now)
 	weather, f := s.weather.read(now)
 	var d *daily
@@ -168,9 +170,7 @@ func withoutQuery(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (s *server) serveDashboard(w http.ResponseWriter, r *http.Request) {
-	s.mu.Lock()
 	data := s.dashboard(s.now().Truncate(time.Second))
-	s.mu.Unlock()
 	respond(w, http.StatusOK, data, dashboardLimit)
 }
 

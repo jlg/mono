@@ -79,3 +79,4 @@ Record results under [spikes 11–14](spikes/README.md). Revisit memory and batt
 - [0007 · Bounded local API messages](adrs/0007-local-api-messages.md)
 - [0008 · Device cache and snapshot consistency](adrs/0008-device-cache-consistency.md)
 - [0009 · X4 Classic target](adrs/0009-x4-classic.md)
+- [0010 · Independent provider refresh](adrs/0010-provider-refresh.md)

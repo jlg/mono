@@ -18,7 +18,7 @@ func offline[T any](c *cache[T], now time.Time, stale bool) {
 		c.read(now)
 		c.failed = true
 	}
-	c.load = func(time.Time) (T, error) { var zero T; return zero, errOffline }
+	c.fixture = func(time.Time) (T, error) { var zero T; return zero, errOffline }
 }
 
 func run() error {
@@ -41,7 +41,7 @@ func run() error {
 	switch *cal {
 	case "fresh":
 	case "empty":
-		s.calendar.load = func(t time.Time) (agenda, error) { return forDay(t, nil, nil), nil }
+		s.calendar.fixture = func(t time.Time) (agenda, error) { return forDay(t, nil, nil), nil }
 	case "stale", "unavailable":
 		offline(&s.calendar, now, *cal == "stale")
 	default:

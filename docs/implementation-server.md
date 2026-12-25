@@ -25,6 +25,14 @@ Follow the [product design](design.md).
 Refresh each provider independently. Keep the last successful result and its timestamp.
 Distinguish empty, unavailable and stale data. A failed calendar request must never imply a free day.
 
+### Live provider refresh
+
+Follow [ADR 0010](adrs/0010-provider-refresh.md). Run each enabled provider independently from startup.
+Return cached data immediately, including during refresh. Publish only complete results.
+Keep same-day results in memory until local midnight. Restart with empty caches.
+Refresh calendars every 15 minutes and weather hourly. Limit attempts to 15 seconds and retry failures after one minute.
+For example, a calendar timeout leaves yesterday’s events unavailable and today's successful weather unchanged.
+
 ### Settings
 
 **The server is the sole editor.** Support configuration uploads without reflashing the handheld.
@@ -93,12 +101,6 @@ Use the [desktop simulator](implementation-device.md#desktop-simulator) to test 
 Test partial outages, expired credentials, interrupted rotation, configuration rollback and older clients.
 
 ## TBD
-
-### Provider refresh and caching (M6)
-
-- Should providers refresh in the background, on demand or both?
-- Which cached results should survive server restarts during an outage?
-- How many days should each provider fetch? Which results remain usable after local midnight?
 
 ### Devices and provisioning (M8)
 
