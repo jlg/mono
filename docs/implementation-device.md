@@ -109,6 +109,8 @@ The [simulator](development.md#interactive-simulator) renders the same cache for
 [Standalone fixtures](../firmware/src/fixtures.cpp) provide a fixed dashboard, agenda and forecast without a server.
 The application derives scroll limits from the active cache. Only connected sessions update it during navigation.
 Music still uses two fixed sets of synthetic albums.
+The simulator assumes playback starts on selection. Preserve the selected album and pause state across screen changes and resets.
+Entering Music through navigation reopens Now Playing while playing or paused. Albums opens suggestions directly.
 At exactly 1,000 ms, the default navigation window has closed.
 A wake press leaves that window closed. Now Playing occupies Music's position in the loop.
 During transfers, keep the visible actions separate from the requested screen.
@@ -174,7 +176,10 @@ Measure decoder allocations on the Classic with networking active. The startup b
 Fetch Agenda and Weather on demand. Decode each response before requesting the next cursor.
 Keep the previous view until the new snapshot completes. Restart once after cursor expiry.
 Reject repeated cursors, inconsistent snapshots and reversed times. Limit each snapshot to 16 pages.
-Keep all-day titles ahead of timed appointments. Clamp scrolling when a shorter snapshot replaces a longer one.
+Keep all-day titles ahead of timed appointments. Count both kinds of appointment in the same list.
+Display pages span five rows and advance by four, independently of API pagination.
+Count only pages that add a new row. Clamp to the last page when a snapshot shrinks.
+Compress the rectangle spacing to fit long lists. Hide the indicator for empty and single-page lists.
 
 ### Connected mode
 
@@ -196,8 +201,8 @@ A successful response anchors the simulated clock to server time again.
 
 Use a complete same-day agenda when the dashboard calendar is stale and the agenda is at least as recent.
 An empty or exhausted agenda means no remaining appointments. Never restore an older appointment in that case.
-Remove each forecast hour when it ends. Keep the first visible hour in place while possible.
-For example, when two hours expire, a scroll offset of three becomes one.
+Remove each forecast hour when it ends. Keep the previous first hour visible when possible.
+For example, after one hour expires, the row at offset eight moves to seven. Show the page starting at four.
 Redraw only when visible data changes. Repeated stale responses leave the display alone.
 
 The [integration check](development.md#integration-check) verifies recovery with synthetic providers and a stalled connection.

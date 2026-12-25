@@ -32,7 +32,7 @@ auto detailFields(const Cache& data, const View& view) {
             visible[i] = {e.start.time(), e.title, e.active(data.instant), 0, 0};
         }
     }
-    return std::make_tuple(page.status, page.date, page.count(), view.offset, std::move(visible));
+    return std::make_tuple(page.status, page.date, pageCount(page.count()), view.offset, std::move(visible));
 }
 }
 

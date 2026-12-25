@@ -141,6 +141,27 @@ void test_long_titles_stay_in_their_rows() {
     }
 }
 
+void test_page_marks() {
+    Cache data = fixtures();
+    data.hourly.hours.resize(24);
+    data.agenda.allDay.resize(17);
+    for (auto theme : {Theme::Swiss, Theme::Retro}) {
+        for (auto screen : {Screen::Weather, Screen::Agenda}) {
+            View view{screen};
+            view.offset = 8; // Third of six pages.
+            drawView(frame, view, theme, data);
+            for (int i = 0; i < 6; ++i) {
+                int x = width-24-12-18*(5-i);
+                TEST_ASSERT_EQUAL(i < 3, hasInk(x, 120, 12, 6));
+                TEST_ASSERT_TRUE(hasInk(x, 129, 12, 3));
+                TEST_ASSERT_FALSE(hasInk(x-6, 120, 6, 12));
+            }
+        }
+        drawView(frame, View{Screen::Agenda}, theme, Cache{});
+        TEST_ASSERT_FALSE(hasInk(width-216, 102, 192, 48));
+    }
+}
+
 void test_portuguese_glyphs() {
     using namespace mono::fonts;
     for (auto font : {swissSmall, swissBody, swissTitle, retroSmall, retroBody, retroTitle}) {
@@ -160,6 +181,7 @@ int main() {
     RUN_TEST(test_all_screens_and_sleep_overlay);
     RUN_TEST(test_shuffle_icon_above_fourth_button);
     RUN_TEST(test_long_titles_stay_in_their_rows);
+    RUN_TEST(test_page_marks);
     RUN_TEST(test_portuguese_glyphs);
     return UNITY_END();
 }

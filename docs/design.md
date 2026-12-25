@@ -31,7 +31,9 @@ Music must work when the assistant server is down.
 
 ### Screens
 
-**Today → Weather → Agenda → Music → Today** forms a loop. Now Playing belongs to Music.
+**Today → Weather → Agenda → Music → Today** forms a loop. Music opens Now Playing when playback is active or paused.
+Use the last known playback state when MPD is unreachable. Show album choices initially or when playback stops.
+The Albums button opens suggestions without interrupting playback.
 
 | Screen | Behaviour |
 |---|---|
@@ -41,6 +43,11 @@ Music must work when the assistant server is down.
 | Agenda | List today's events chronologically. Separate all-day events and mark the active appointment. |
 | Music | Offer three distinct random albums. Align three numbered play actions and a shuffle icon with the front buttons. |
 | Now Playing | Show track, artist, album and artwork when available. Offer pause/resume and return to albums. |
+
+Weather and Agenda show five rows per page. Down repeats the last row at the top of the next page.
+Up returns to the previous page. The final page can be shorter.
+Show one rectangle per page when scrolling is possible. Fill through the current page and use thin marks for later pages.
+For example, `■■■▁▁▁` means page three of six.
 
 The shuffle icon refreshes album suggestions. Playback order stays unchanged.
 
@@ -66,7 +73,7 @@ Each screen uses the Classic’s 480 × 800 layout and synthetic data. Physical 
 |---|---|
 | Short Power while awake | Advance immediately. Every additional short press advances again. |
 | Up or Down within one second | Move one screen backward or forward. Each step restarts the one-second window. |
-| Up or Down outside that window | Scroll within the screen. No effect without scrollable content. |
+| Up or Down outside that window | Page through Weather or Agenda. Stop at the first and last pages. |
 | Long Power | Power off. |
 | 10 minutes without input | Sleep on the current screen. Add only a small moon in the corner. |
 | Short Power while asleep | Wake and refresh the same screen. Consume the press without navigating. |

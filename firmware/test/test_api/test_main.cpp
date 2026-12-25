@@ -126,7 +126,7 @@ void pagination() {
     nav.setRows(24, 0);
     nav.press(Button::Power, 0, {});
     for (int i = 0; i < 30; ++i) nav.press(Button::Down, 2000+i, {});
-    TEST_ASSERT_EQUAL_INT(19, nav.view().offset);
+    TEST_ASSERT_EQUAL_INT(20, nav.view().offset);
     nav.setRows(2, 0);
     TEST_ASSERT_EQUAL_INT(0, nav.view().offset);
 }

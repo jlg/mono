@@ -4,6 +4,7 @@
 
 namespace mono {
 enum class Screen { Today, Weather, Agenda, Music, NowPlaying };
+enum class Playback { Stopped, Playing, Paused };
 enum class Button { Power, Up, Down, First, Second, Third, Fourth, LongPower };
 
 struct Timing {
@@ -17,12 +18,20 @@ struct View {
     int offset = 0;
     int suggestions = 0;
     int album = 0;
-    bool paused = false;
+    Playback playback = Playback::Stopped;
     bool asleep = false;
     unsigned revision = 0;
 };
 
 constexpr int rows = 5;
+constexpr int pageStep = rows - 1;
+// The first page holds five rows. Every later page adds up to four.
+constexpr int pageCount(int count) {
+    if (count <= 0) return 0;
+    if (count <= rows) return 1;
+    return 1 + (count - rows + pageStep - 1) / pageStep;
+}
+
 constexpr int albumCount = 6;
 
 class Navigation {

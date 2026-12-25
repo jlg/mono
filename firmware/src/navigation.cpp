@@ -3,12 +3,18 @@
 #include <algorithm>
 
 namespace mono {
+static int lastOffset(int count) {
+    return std::max(0, pageCount(count) - 1) * pageStep;
+}
+
 void Navigation::setRows(int forecast, int events, int elapsedHours) {
     forecastRows = forecast;
     eventRows = events;
     int count = current.screen == Screen::Weather ? forecastRows : eventRows;
     int offset = current.offset - (current.screen == Screen::Weather ? elapsedHours : 0);
-    offset = std::clamp(offset, 0, std::max(0, count - rows));
+    // Keep the previous first hour on screen when the forecast expires.
+    offset = std::clamp(offset, 0, lastOffset(count));
+    offset -= offset % pageStep;
     if (current.offset != offset) {
         current.offset = offset;
         redraw();
@@ -57,15 +63,17 @@ void Navigation::press(Button button, uint64_t now, const View& visible) {
     const bool arrow = button == Button::Up || button == Button::Down;
     if (button == Button::Power || (arrow && now < navigateUntil)) {
         const int index = static_cast<int>(std::min(current.screen, Screen::Music));
-        go(static_cast<Screen>((index + (button == Button::Up ? 3 : 1)) % 4));
+        auto next = static_cast<Screen>((index + (button == Button::Up ? 3 : 1)) % 4);
+        if (next == Screen::Music && current.playback != Playback::Stopped) next = Screen::NowPlaying;
+        go(next);
         navigateUntil = now + timing.navigationMs;
         return;
     }
     if (arrow) {
         const int count = current.screen == Screen::Weather ? forecastRows :
                           current.screen == Screen::Agenda ? eventRows : 0;
-        if (count <= rows) return;
-        const int next = std::clamp(current.offset + (button == Button::Up ? -1 : 1), 0, count - rows);
+        const int step = button == Button::Up ? -pageStep : pageStep;
+        const int next = std::clamp(current.offset + step, 0, lastOffset(count));
         if (next != current.offset) {
             current.offset = next;
             ++current.revision;
@@ -82,12 +90,12 @@ void Navigation::press(Button button, uint64_t now, const View& visible) {
         } else {
             const int slot = static_cast<int>(button) - static_cast<int>(Button::First);
             current.album = visible.suggestions * 3 + slot;
-            current.paused = false;
+            current.playback = Playback::Playing;
             go(Screen::NowPlaying);
         }
     } else if (current.screen == Screen::NowPlaying && visible.album == current.album) {
         if (button == Button::First) {
-            current.paused = !visible.paused;
+            current.playback = visible.playback == Playback::Paused ? Playback::Playing : Playback::Paused;
             ++current.revision;
         } else if (button == Button::Fourth) {
             go(Screen::Music);

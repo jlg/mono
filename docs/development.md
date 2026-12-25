@@ -80,7 +80,7 @@ This desktop option leaves device settings unchanged. [Compare all ten renders](
 | Key | Action |
 |---|---|
 | Space | Short Power. Advance or wake on the same screen. |
-| Up / Down | Navigate within one second of a step. Otherwise scroll Weather or Agenda. |
+| Up / Down | Navigate within one second of a step. Otherwise move four rows through Weather or Agenda. |
 | 1 / 2 / 3 | Select the corresponding album on Music. |
 | 4 | Shuffle album suggestions on Music or return from Now Playing. |
 | 1 on Now Playing | Pause or resume simulated playback. |
@@ -91,14 +91,17 @@ This desktop option leaves device settings unchanged. [Compare all ten renders](
 The local simulation starts at 09:00 and uses fixed 24-hour days.
 Time jumps advance inactivity and pending transfers. They never count as user input.
 Standalone data stays fixed. Today shows the condition and temperature range.
-Agenda and Weather show the first visible row number and total count. The shuffle icon alternates between two synthetic album sets. No server or MPD connection is required.
+On Weather, wait one second before pressing Down. The ten sample hours appear as rows 1–5, 5–9 and 9–10.
+The filled rectangles show progress through the pages. Press Up to go back one page.
+The shuffle icon alternates between two synthetic album sets. No server or MPD connection is required.
 
 With a two-second delay, press Space, Up, Up about 150 ms apart. Music should appear after Weather, skipping the intermediate Today frame.
 Press F1 and wait for the moon. Space should remove it without leaving Music.
 Press F2 and wait for Today. With a delay, wait for visible labels before selecting an album.
 
 Check the long Portuguese appointment in Agenda. On Music, press 4 then 3 for a long track title.
-Press 1 to pause and check the play icon. Repeat with both themes.
+Press 1 to pause and check the play icon. Press Space four times to return to the same paused album.
+Press 4 to browse albums without stopping playback. Repeat with both themes.
 
 The headless `--once` check draws Today and exits.
 Native tests replay the [navigation cases](spikes/navigation-under-refresh.md) across four simulated display delays.
@@ -143,8 +146,8 @@ The linker keeps [`mono_fixture_check`](../firmware/src/device/fixture_check.cpp
 Missing symbols, build failures or slot overflow fail the check.
 Neither startup nor button polling calls this function. The normal image omits it.
 
-The fixture image measured **650,912 bytes**, leaving **7,606,624 bytes** in each provisional slot.
-PlatformIO reported 27,260 bytes of static RAM. These figures exclude runtime allocations.
+The fixture image measured **650,880 bytes**, leaving **7,606,656 bytes** in each provisional slot.
+PlatformIO reported 27,268 bytes of static RAM. These figures exclude runtime allocations.
 The ELF contained the application controller, navigation, both themes, fixtures, sync, snapshot validation and decoder.
 It included neither SDL2 nor libcurl. Device networking and physical display transfers still need validation.
 

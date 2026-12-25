@@ -129,7 +129,7 @@ void playbackAndWake(Theme theme) {
     TEST_ASSERT_TRUE(app.poweredOff());
     TEST_ASSERT_FALSE(app.view().asleep);
     TEST_ASSERT_TRUE(app.view().screen == Screen::NowPlaying);
-    TEST_ASSERT_TRUE(app.view().paused);
+    TEST_ASSERT_TRUE(app.view().playback == Playback::Paused);
     TEST_ASSERT_EQUAL(5, app.view().album);
     TEST_ASSERT_TRUE(matches(app.view(), theme));
 }
@@ -207,7 +207,7 @@ void test_fixture_session() {
     for (auto theme : {Theme::Swiss, Theme::Retro}) {
         for (auto screen : {Screen::Today, Screen::Weather, Screen::Agenda}) {
             View view{screen};
-            if (screen == Screen::Weather) view.offset = 19;
+            if (screen == Screen::Weather) view.offset = 20;
             TEST_ASSERT_TRUE(showInitialView(window, view, theme, sync.data));
             TEST_ASSERT_TRUE(matches(view, theme, sync.data));
             TEST_ASSERT_FALSE(matches(View{screen}, theme));

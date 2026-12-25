@@ -4,6 +4,7 @@
 #include "fonts/themes.h"
 
 #include <FreeInkUIDisplayTarget.h>
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <iterator>
@@ -194,9 +195,14 @@ void ScreenPainter::list(const View& view, const Cache& data) {
     text(box(26, 102, content-190, 48), status, Small);
     if (!count && page.status != Status::Unavailable)
         text(box(26, 200, width-52, 64), weather ? "No forecast" : "No events today", Body);
-    if (count) {
-        auto position = std::to_string(view.offset+1) + " / " + std::to_string(count);
-        text(box(right-184, 102, 184, 48), position.c_str(), Small, Align::Right);
+    const int pages = pageCount(count);
+    if (pages > 1) {
+        const int pitch = std::min(18, 192 / pages);
+        const int mark = pitch - std::max(1, pitch / 3);
+        for (int i = 0; i < pages; ++i) {
+            const int h = i <= view.offset / pageStep ? 12 : 3;
+            fill(box(right-mark-(pages-1-i)*pitch, 132-h, mark, h));
+        }
     }
     for (int i = 0; i < rows && view.offset+i < count; ++i) {
         const int index = view.offset + i;
@@ -283,7 +289,7 @@ void ScreenPainter::paint(const View& view, const Cache& data) {
     case Screen::Weather:
     case Screen::Agenda: list(view, data); break;
     case Screen::Music: music(view.suggestions); break;
-    case Screen::NowPlaying: playing(albums[view.album], view.paused); break;
+    case Screen::NowPlaying: playing(albums[view.album], view.playback == Playback::Paused); break;
     }
 }
 }

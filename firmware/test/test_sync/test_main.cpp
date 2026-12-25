@@ -107,7 +107,7 @@ void test_forecast_expiry() {
     auto revision = nav.view().revision;
     sync.poll(nav, 1000);
     TEST_ASSERT_EQUAL_INT(9, p.count());
-    TEST_ASSERT_EQUAL_INT(1, nav.view().offset);
+    TEST_ASSERT_EQUAL_INT(4, nav.view().offset);
     TEST_ASSERT_GREATER_THAN(revision, nav.view().revision);
     revision = nav.view().revision;
     sync.poll(nav, 7201000);
@@ -148,6 +148,28 @@ void test_unchanged_weather() {
     TEST_ASSERT_GREATER_THAN(revision, nav.view().revision);
 }
 
+void test_hidden_rows_only_redraw_for_new_page() {
+    Fixture fixture;
+    Sync sync(fixture);
+    Navigation nav;
+    fetch(sync, nav, 0);
+    nav.press(Button::Power, 0, {});
+    nav.press(Button::Power, 0, {});
+    fixture.agenda.insert(fixture.agenda.find(']'), R"(,"B","C","D","E")");
+    fetch(sync, nav, 0);
+    auto revision = nav.view().revision;
+    fixture.agenda.insert(fixture.agenda.find(']'), R"(,"F")");
+    fetch(sync, nav, 10000);
+    fetch(sync, nav, 10000);
+    TEST_ASSERT_GREATER_THAN(revision, nav.view().revision);
+    revision = nav.view().revision;
+    fixture.agenda.insert(fixture.agenda.find(']'), R"(,"G")");
+    fetch(sync, nav, 20000);
+    fetch(sync, nav, 20000);
+    TEST_ASSERT_EQUAL(7, sync.data.agenda.count());
+    TEST_ASSERT_EQUAL(revision, nav.view().revision);
+}
+
 void test_unchanged_agenda() {
     Fixture fixture;
     Sync sync(fixture);
@@ -172,6 +194,7 @@ int main() {
     RUN_TEST(test_authoritative_agenda);
     RUN_TEST(test_forecast_expiry);
     RUN_TEST(test_unchanged_dashboard);
+    RUN_TEST(test_hidden_rows_only_redraw_for_new_page);
     RUN_TEST(test_unchanged_agenda);
     RUN_TEST(test_unchanged_weather);
     return UNITY_END();

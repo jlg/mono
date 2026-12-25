@@ -19,15 +19,63 @@ void test_navigation_window_and_scroll_limits() {
     nav.press(B::Up, 1998, nav.view());
     TEST_ASSERT_TRUE(nav.view().screen == S::Weather);
     nav.press(B::Down, 2998, nav.view());
-    TEST_ASSERT_EQUAL(1, nav.view().offset);
+    TEST_ASSERT_EQUAL(4, nav.view().offset);
     for (int i = 0; i < 10; ++i) nav.press(B::Down, 3000 + i, nav.view());
-    TEST_ASSERT_EQUAL(weatherCount - rows, nav.view().offset);
+    TEST_ASSERT_EQUAL(8, nav.view().offset);
     nav.press(B::Power, 4000, nav.view());
     TEST_ASSERT_EQUAL(0, nav.view().offset);
     for (int i = 0; i < 10; ++i) nav.press(B::Down, 5000 + i, nav.view());
-    TEST_ASSERT_EQUAL(agendaCount - rows, nav.view().offset);
+    TEST_ASSERT_EQUAL(4, nav.view().offset);
     nav.press(B::Up, 6000, nav.view());
-    TEST_ASSERT_EQUAL(agendaCount - rows - 1, nav.view().offset);
+    TEST_ASSERT_EQUAL(0, nav.view().offset);
+}
+
+void test_partial_pages_and_limits() {
+    for (int count : {0, 1, 5, 6, 9, 10, 24}) {
+        Navigation nav;
+        nav.setRows(count, 0);
+        nav.press(B::Power, 0, {});
+        int offset = 0;
+        while (offset + 5 < count) {
+            nav.press(B::Down, 1000, {});
+            offset += 4;
+            TEST_ASSERT_EQUAL(offset, nav.view().offset);
+        }
+        auto revision = nav.view().revision;
+        nav.press(B::Down, 1001, {});
+        TEST_ASSERT_EQUAL(revision, nav.view().revision);
+        while (offset) {
+            nav.press(B::Up, 1002, {});
+            offset -= 4;
+            TEST_ASSERT_EQUAL(offset, nav.view().offset);
+        }
+        revision = nav.view().revision;
+        nav.press(B::Up, 1003, {});
+        TEST_ASSERT_EQUAL(revision, nav.view().revision);
+    }
+}
+
+void test_return_to_player() {
+    Navigation nav;
+    uint64_t now = 0;
+    auto press = [&](B button) { nav.press(button, now++, nav.view()); };
+    for (int i = 0; i < 3; ++i) press(B::Power);
+    TEST_ASSERT_TRUE(nav.view().screen == S::Music);
+    press(B::Third);
+    press(B::Power);
+    TEST_ASSERT_TRUE(nav.view().screen == S::Today);
+    press(B::Up);
+    TEST_ASSERT_TRUE(nav.view().screen == S::NowPlaying);
+    TEST_ASSERT_EQUAL(2, nav.view().album);
+    press(B::First);
+    press(B::Fourth);
+    TEST_ASSERT_TRUE(nav.view().screen == S::Music);
+    for (int i = 0; i < 4; ++i) press(B::Power);
+    TEST_ASSERT_TRUE(nav.view().screen == S::NowPlaying);
+    TEST_ASSERT_TRUE(nav.view().playback == Playback::Paused);
+    TEST_ASSERT_EQUAL(2, nav.view().album);
+    press(B::First);
+    TEST_ASSERT_TRUE(nav.view().playback == Playback::Playing);
 }
 
 void test_sleep_wake_and_idle_reset() {
@@ -44,9 +92,9 @@ void test_sleep_wake_and_idle_reset() {
     nav.press(B::Power, 603000, nav.view());
     TEST_ASSERT_FALSE(nav.view().asleep);
     TEST_ASSERT_TRUE(nav.view().screen == S::Weather);
-    TEST_ASSERT_EQUAL(1, nav.view().offset);
+    TEST_ASSERT_EQUAL(4, nav.view().offset);
     nav.press(B::Down, 603001, nav.view());
-    TEST_ASSERT_EQUAL(2, nav.view().offset);
+    TEST_ASSERT_EQUAL(8, nav.view().offset);
     nav.tick(4203000);
     TEST_ASSERT_TRUE(nav.view().screen == S::Weather);
     nav.tick(4203001);
@@ -67,13 +115,13 @@ void test_visible_album_and_morning_reset() {
     TEST_ASSERT_TRUE(nav.view().screen == S::NowPlaying);
     TEST_ASSERT_EQUAL(1, nav.view().album);
     nav.press(B::First, 600, nav.view());
-    TEST_ASSERT_TRUE(nav.view().paused);
+    TEST_ASSERT_TRUE(nav.view().playback == Playback::Paused);
     nav.tick(600600);
     nav.press(B::Power, 600700, nav.view());
     TEST_ASSERT_TRUE(nav.view().screen == S::NowPlaying);
     nav.tick(600800, true);
     TEST_ASSERT_TRUE(nav.view().screen == S::Today);
-    TEST_ASSERT_TRUE(nav.view().paused);
+    TEST_ASSERT_TRUE(nav.view().playback == Playback::Paused);
     TEST_ASSERT_EQUAL(1, nav.view().album);
     nav.tick(1200700);
     TEST_ASSERT_TRUE(nav.view().asleep);
@@ -89,7 +137,9 @@ void test_fixture_rows_and_clock() {
         const auto now = app.view().screen == S::Today ? 0 : 2000;
         app.update(now, B::Power);
         for (int i = 0; i < count; ++i) app.update(now + 1000 + i, B::Down);
-        TEST_ASSERT_EQUAL(count - rows, app.view().offset);
+        TEST_ASSERT_LESS_THAN(count - 1, app.view().offset);
+        TEST_ASSERT_GREATER_OR_EQUAL(count, app.view().offset + rows);
+        TEST_ASSERT_EQUAL(0, app.view().offset % pageStep);
     }
     app.update(6000000);
     TEST_ASSERT_EQUAL_STRING("09:00", data.time.c_str());
@@ -169,6 +219,8 @@ void test_spike_sequences_during_refresh() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(test_fixture_rows_and_clock);
+    RUN_TEST(test_partial_pages_and_limits);
+    RUN_TEST(test_return_to_player);
     RUN_TEST(test_frame_lifetime);
     RUN_TEST(test_spike_sequences_during_refresh);
     RUN_TEST(test_navigation_window_and_scroll_limits);
