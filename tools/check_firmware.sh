@@ -14,6 +14,6 @@ SDL_VIDEODRIVER=dummy .venv/bin/python -m platformio test -d firmware -e desktop
 for theme in swiss retro; do
     SDL_VIDEODRIVER=dummy firmware/.pio/build/desktop/program --once --theme "$theme"
 done
-.venv/bin/python -m platformio run -d firmware -e xteink-x3 -j 4
-build=firmware/.pio/build/xteink-x3
-.venv/bin/python tools/check_firmware_size.py "$build/firmware.bin" "$build/partitions.bin"
+.venv/bin/python -m platformio run -d firmware -e xteink-x4-classic -j 4
+build=firmware/.pio/build/xteink-x4-classic
+.venv/bin/python tools/check_firmware_size.py "$build/firmware.bin" "$build/partitions.bin" --slot app0 --slot app1

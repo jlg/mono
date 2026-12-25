@@ -12,6 +12,10 @@ namespace mono {
 namespace {
 using namespace freeink::ui;
 
+constexpr int right = width - 24;
+constexpr int content = right - 24;
+constexpr int action = width / 4;
+
 enum class Icon { Sun, Cloud, Rain, Drop, Sunset, Moon, Shuffle };
 struct Hour { const char* time; Icon icon; const char* temperature; const char* rain; };
 constexpr Hour forecast[] = {
@@ -112,7 +116,7 @@ private:
         target.fill(area, Paint::solid(white ? Color::White : Color::Black));
     }
 
-    void rule(int y) { fill(box(24, y, 480, retro ? 5 : 2)); }
+    void rule(int y) { fill(box(24, y, content, retro ? 5 : 2)); }
 
     void text(Rect area, const char* value, Font font, Align align = Align::Left,
               bool white = false, uint8_t lines = 1) {
@@ -125,6 +129,10 @@ private:
         target.setClipRect(area);
         target.text(area, value, style);
         target.setClipRect(clip);
+    }
+
+    Font titleFont(const char* value, int available) const {
+        return target.measureText(Title, value, {}).width <= available ? Title : Body;
     }
 
     void icon(Icon shape, int cx, int cy, int size, bool white = false) {
@@ -147,13 +155,13 @@ private:
 };
 
 void ScreenPainter::header(const char* title, bool asleep) {
-    if (retro) fill(box(16, 20, 496, 64));
-    text(box(26, 20, 362, 64), title, retro ? Body : Title, Align::Left, retro);
-    if (asleep) icon(Icon::Moon, 405, 52, 32, retro);
-    fill(box(434, 34, 64, 36), retro);
-    fill(box(498, 44, 6, 16), retro);
-    fill(box(438, 38, 56, 28), !retro);
-    for (int i = 0; i < 4; ++i) fill(box(441 + 13*i, 41, 10, 22), retro);
+    if (retro) fill(box(16, 20, width-32, 64));
+    text(box(26, 20, right-142, 64), title, retro ? Body : titleFont(title, right-142), Align::Left, retro);
+    if (asleep) icon(Icon::Moon, right-99, 52, 32, retro);
+    fill(box(right-70, 34, 64, 36), retro);
+    fill(box(right-6, 44, 6, 16), retro);
+    fill(box(right-66, 38, 56, 28), !retro);
+    for (int i = 0; i < 4; ++i) fill(box(right-63 + 13*i, 41, 10, 22), retro);
 }
 
 Icon weatherIcon(const std::string& condition) {
@@ -164,58 +172,58 @@ Icon weatherIcon(const std::string& condition) {
 
 void ScreenPainter::dashboard(const Cache& data) {
     const auto& d = data.today;
-    text(box(20, 83, 488, 184), data.time.c_str(), Clock, Align::Center);
+    text(box(0, 83, width, 184), data.time.c_str(), Clock, Align::Center);
     rule(270);
     const auto* event = data.upcoming();
     if (event) {
         text(box(26, 282, 120, 52), event->active(data.instant) ? "NOW" : "NEXT", Body);
         auto range = event->start.time() + " - " + event->end.time();
-        text(box(158, 282, 346, 52), range.c_str(), Body, Align::Right);
-        if (retro) fill(box(24, 340, 480, 66));
-        text(box(32, 340, 468, 66), event->title.c_str(), Title, Align::Left, retro);
+        text(box(146, 282, right-146, 52), range.c_str(), Body, Align::Right);
+        if (retro) fill(box(24, 340, content, 66));
+        text(box(32, 340, content-16, 66), event->title.c_str(), Title, Align::Left, retro);
     } else {
         const bool unknown = data.calendarStatus() == Status::Unavailable;
-        text(box(26, 326, 476, 66), unknown ? "Calendar unavailable" : "All done for today", Body);
+        text(box(26, 326, width-52, 66), unknown ? "Calendar unavailable" : "All done for today", Body);
     }
     if (data.calendarStatus() == Status::Stale)
-        text(box(26, 410, 476, 48), "Calendar - stale", Small);
+        text(box(26, 410, width-52, 48), "Calendar - stale", Small);
     rule(473);
     if (d.weather.status == Status::Unavailable) {
-        text(box(26, 530, 476, 66), "Weather unavailable", Body);
+        text(box(26, 530, width-52, 66), "Weather unavailable", Body);
         return;
     }
-    icon(weatherIcon(d.sky.condition), 114, 582, 156);
+    icon(weatherIcon(d.sky.condition), 98, 582, 140);
     auto name = d.sky.condition == "partly_cloudy" ? std::string("partly cloudy") : d.sky.condition;
-    text(box(214, 490, 290, 64), name.c_str(), Body);
+    text(box(182, 490, right-182, 64), name.c_str(), Body);
     auto range = std::to_string(d.low) + "° / " + std::to_string(d.high) + "°";
-    text(box(214, 555, 290, 64), range.c_str(), Body);
+    text(box(182, 555, right-182, 64), range.c_str(), Body);
     if (d.weather.status == Status::Stale)
-        text(box(214, 620, 290, 48), "Weather - stale", Small);
+        text(box(182, 620, right-182, 48), "Weather - stale", Small);
     rule(687);
     icon(Icon::Drop, 48, 737, 52);
     text(box(92, 705, 150, 64), (std::to_string(d.sky.rain)+"%").c_str(), Body);
-    icon(Icon::Sunset, 320, 747, 80);
-    text(box(368, 705, 136, 64), d.sunset.time().c_str(), Body, Align::Right);
+    icon(Icon::Sunset, right-184, 747, 80);
+    text(box(right-136, 705, 136, 64), d.sunset.time().c_str(), Body, Align::Right);
 }
 
 void ScreenPainter::today() {
-    text(box(20, 83, 488, 184), forecast[0].time, Clock, Align::Center);
+    text(box(0, 83, width, 184), forecast[0].time, Clock, Align::Center);
     rule(270);
     text(box(26, 282, 120, 52), "NOW", Body);
-    text(box(172, 282, 332, 52), "09:00 - 10:00", Body, Align::Right);
-    if (retro) fill(box(24, 340, 480, 66));
-    text(box(retro ? 32 : 24, 340, 468, 66), events[active].title, Title, Align::Left, retro);
-    text(box(26, 410, 476, 48), "São João", Body);
+    text(box(146, 282, right-146, 52), "09:00 - 10:00", Body, Align::Right);
+    if (retro) fill(box(24, 340, content, 66));
+    text(box(retro ? 32 : 24, 340, content-16, 66), events[active].title, Title, Align::Left, retro);
+    text(box(26, 410, width-52, 48), "São João", Body);
     rule(473);
-    icon(forecast[0].icon, 114, 582, 156);
-    text(box(236, 486, 268, 70), forecast[0].temperature, Title);
-    text(box(236, 554, 268, 55), "Lisbon", Body);
-    text(box(236, 611, 268, 55), "12° / 19°", Body);
+    icon(forecast[0].icon, 98, 582, 140);
+    text(box(206, 486, right-206, 70), forecast[0].temperature, Title);
+    text(box(206, 554, right-206, 55), "Lisbon", Body);
+    text(box(206, 611, right-206, 55), "12° / 19°", Body);
     rule(687);
     icon(Icon::Drop, 48, 737, 52);
     text(box(92, 705, 150, 64), "60%", Body);
-    icon(Icon::Sunset, 320, 747, 80);
-    text(box(368, 705, 136, 64), "18:12", Body, Align::Right);
+    icon(Icon::Sunset, right-184, 747, 80);
+    text(box(right-136, 705, 136, 64), "18:12", Body, Align::Right);
 }
 
 void ScreenPainter::list(const View& view, const Cache* data) {
@@ -226,17 +234,17 @@ void ScreenPainter::list(const View& view, const Cache* data) {
         const char* status = page->status == Status::Unavailable ? "Unavailable" :
                              page->status == Status::Stale ? "Stale" :
                              weather ? "Hourly" : page->date.c_str();
-        text(box(26, 102, 282, 48), status, Small);
+        text(box(26, 102, content-190, 48), status, Small);
         if (!count && page->status != Status::Unavailable)
-            text(box(26, 200, 476, 64), weather ? "No forecast" : "No events today", Body);
+            text(box(26, 200, width-52, 64), weather ? "No forecast" : "No events today", Body);
         if (count) {
             auto position = std::to_string(view.offset+1) + " / " + std::to_string(count);
-            text(box(320, 102, 184, 48), position.c_str(), Small, Align::Right);
+            text(box(right-184, 102, 184, 48), position.c_str(), Small, Align::Right);
         }
     } else {
-        text(box(26, 102, 260, 48), weather ? "Lisbon" : "Thu 24 Dec", Small);
+        text(box(26, 102, content-190, 48), weather ? "Lisbon" : "Thu 24 Dec", Small);
         for (int i = 0; i < count; ++i)
-            fill(box(504-18*(count-i), 126, 12, i >= view.offset && i < view.offset+rows ? 10 : 2));
+            fill(box(right-18*(count-i), 126, 12, i >= view.offset && i < view.offset+rows ? 10 : 2));
     }
     for (int i = 0; i < rows && view.offset+i < count; ++i) {
         const int index = view.offset + i;
@@ -253,9 +261,9 @@ void ScreenPainter::list(const View& view, const Cache* data) {
                 hour = {time.c_str(), weatherIcon(item.condition), temp.c_str(), rain.c_str()};
             } else hour = forecast[index];
             text(box(26, y+6, 126, 114), hour.time, Body);
-            icon(hour.icon, 210, y+62, 68);
-            text(box(268, y+6, 100, 114), hour.temperature, Body, Align::Right);
-            text(box(392, y+6, 112, 114), hour.rain, Small, Align::Right);
+            icon(hour.icon, 184, y+62, 68);
+            text(box(222, y+6, right-340, 114), hour.temperature, Body, Align::Right);
+            text(box(right-112, y+6, 112, 114), hour.rain, Small, Align::Right);
         } else {
             Event event;
             std::string time;
@@ -271,11 +279,11 @@ void ScreenPainter::list(const View& view, const Cache* data) {
                 event = {time.c_str(), item.title.c_str()};
                 now = item.active(data->instant);
             }
-            if (now && retro) fill(box(24, y, 480, 120));
+            if (now && retro) fill(box(24, y, content, 120));
             if (now && !retro) fill(box(24, y+16, 7, 88));
             text(box(42, y+5, 120, now ? 68 : 114), event.time, Small, Align::Left, now && retro);
             if (now) text(box(42, y+61, 110, 42), "NOW", Small, Align::Left, retro);
-            text(box(184, y+6, 310, 112), event.title, Body, Align::Left, now && retro, 2);
+            text(box(168, y+6, right-178, 112), event.title, Body, Align::Left, now && retro, 2);
         }
     }
     rule(766);
@@ -289,11 +297,11 @@ void ScreenPainter::music(int suggestions) {
         rule(y);
         if (retro) fill(box(24, y+60, 64, 74));
         text(box(24, y+60, 64, 74), number, Title, Align::Center, retro);
-        text(box(110, y+34, 394, 72), album.title, Title);
-        text(box(110, y+107, 394, 54), album.artist, Body);
-        text(box(132*i, 700, 132, 82), number, Body, Align::Center);
+        text(box(110, y+34, right-110, 72), album.title, titleFont(album.title, right-110));
+        text(box(110, y+107, right-110, 54), album.artist, Body);
+        text(box(action*i, 700, action, 82), number, Body, Align::Center);
     }
-    icon(Icon::Shuffle, 462, 741, 57);
+    icon(Icon::Shuffle, width-action/2, 741, 57);
     rule(692);
 }
 
@@ -304,8 +312,8 @@ void ScreenPainter::playing(const Album& album, bool paused) {
         for (int y = radius; y >= 0; --y) {
             while ((x+1)*(x+1) + y*y <= radius*radius) ++x;
             const int start = quadrants ? 0 : -x;
-            fill(box(264+start, 270+y, x-start+1, 1), white);
-            fill(box(264-x, 270-y, x-start+1, 1), white);
+            fill(box(width/2+start, 270+y, x-start+1, 1), white);
+            fill(box(width/2-x, 270-y, x-start+1, 1), white);
         }
     };
     disc(158, false);
@@ -316,18 +324,18 @@ void ScreenPainter::playing(const Album& album, bool paused) {
     disc(50, true);
     disc(7, false);
     const auto align = retro ? Align::Center : Align::Left;
-    if (retro) fill(box(24, 455, 480, 74));
-    text(box(30, 455, 468, 74), album.track, Title, align, retro);
-    text(box(30, 538, 468, 62), album.artist, Body, align);
-    text(box(30, 609, 468, 50), album.title, Small, align);
+    if (retro) fill(box(24, 455, content, 74));
+    text(box(30, 455, width-60, 74), album.track, Title, align, retro);
+    text(box(30, 538, width-60, 62), album.artist, Body, align);
+    text(box(30, 609, width-60, 50), album.title, Small, align);
     rule(692);
     if (paused) {
-        for (int i = 0; i < 34; ++i) fill(box(48+i, 719+i/2, 1, 38-i));
+        for (int i = 0; i < 34; ++i) fill(box(action/2-17+i, 719+i/2, 1, 38-i));
     } else {
-        fill(box(49, 719, 12, 38));
-        fill(box(71, 719, 12, 38));
+        fill(box(action/2-17, 719, 12, 38));
+        fill(box(action/2+5, 719, 12, 38));
     }
-    text(box(396, 700, 120, 82), "Albums", Small, Align::Center);
+    text(box(3*action, 700, action-12, 82), "Albums", Small, Align::Center);
 }
 
 void ScreenPainter::paint(const View& view, const Cache* data) {

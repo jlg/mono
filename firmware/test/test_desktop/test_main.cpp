@@ -31,9 +31,9 @@ static void key(SDL_Keycode code, bool repeat = false) {
     TEST_ASSERT_EQUAL_INT(1, SDL_PushEvent(&event));
 }
 
-static bool matches(const View& view, Theme theme = Theme::Swiss) {
+static bool matches(const View& view, Theme theme = Theme::Swiss, const Cache* data = nullptr) {
     static uint8_t expected[frameBytes];
-    drawView(expected, view, theme);
+    drawView(expected, view, theme, data);
     auto* surface = SDL_GetWindowSurface(window);
     if (!surface || surface->format->BytesPerPixel != 4) return false;
     const auto* pixels = static_cast<const Uint32*>(surface->pixels);
@@ -45,6 +45,28 @@ static bool matches(const View& view, Theme theme = Theme::Swiss) {
         }
     }
     return true;
+}
+
+void test_screen_readback() {
+    Cache data;
+    data.date = "2026-12-25";
+    data.time = "23:58";
+    data.agenda.status = Status::Fresh;
+    data.hourly.status = Status::Stale;
+    data.today.calendar.status = data.today.weather.status = Status::Stale;
+    data.today.sky = {"partly_cloudy", 100};
+    for (auto theme : {Theme::Swiss, Theme::Retro}) {
+        for (auto screen : {Screen::Today, Screen::Weather, Screen::Agenda, Screen::Music, Screen::NowPlaying}) {
+            View view{screen};
+            TEST_ASSERT_TRUE(showInitialView(window, view, theme));
+            TEST_ASSERT_TRUE(matches(view, theme));
+            view.asleep = true;
+            view.album = 5;
+            view.suggestions = 1;
+            TEST_ASSERT_TRUE(showInitialView(window, view, theme, &data));
+            TEST_ASSERT_TRUE(matches(view, theme, &data));
+        }
+    }
 }
 
 void test_exposure_preserves_visible_frame_during_slow_refresh() {
@@ -331,6 +353,7 @@ void test_fixture_session() {
             View view{screen};
             if (screen == Screen::Weather) view.offset = 19;
             TEST_ASSERT_TRUE(showInitialView(window, view, theme, &sync.data));
+            TEST_ASSERT_TRUE(matches(view, theme, &sync.data));
             TEST_ASSERT_FALSE(matches(View{screen}, theme));
         }
     }
@@ -389,6 +412,7 @@ void test_fixture_session() {
 int main() {
     UNITY_BEGIN();
     if (std::getenv("MONO_TEST_PORT") && std::getenv("MONO_TEST_CERT")) RUN_TEST(test_fixture_session);
+    RUN_TEST(test_screen_readback);
     RUN_TEST(test_sleeping_resets);
     RUN_TEST(test_authoritative_agenda);
     RUN_TEST(test_forecast_expiry);

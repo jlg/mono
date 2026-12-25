@@ -11,10 +11,10 @@ The handheld stays on your home network. A local server fetches calendar and wea
 
 ## Status
 
-The X4 Classic is on order. The [firmware migration plan](docs/x4-classic-port.md) covers the ESP32-S3 build and 480 × 800 layout.
-The existing handheld build targets the X3. Never flash it to the Classic.
+The X4 Classic is on order. The ESP32-S3 startup build draws a logo and polls buttons.
+[Recovery and hardware testing](docs/x4-classic-port.md#3-establish-recovery-before-device-testing) are pending. Do not flash the build.
 
-The [desktop simulator](docs/development.md#interactive-simulator) runs both themes at the earlier resolution.
+The [desktop simulator](docs/development.md#interactive-simulator) runs [both themes](docs/design/simulator.png) at 480 × 800.
 Use the [fixture server](docs/development.md#run-the-fixture-server) to [test connected mode](docs/development.md#connect-the-simulator).
 
 [Product design](docs/design.md) · [Roadmap](docs/roadmap.md) · [Developer setup](docs/development.md)

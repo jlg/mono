@@ -58,7 +58,7 @@ These concept mockups show Today above Now Playing. The record represents placeh
 
 [Compare the simulator screens](design/simulator.png) with Swiss above Retro.
 Each row shows Today, Weather, Agenda, Music and Now Playing.
-This preview uses the earlier 528 × 792 layout. The [Classic port](x4-classic-port.md) will replace it after reviewing both themes.
+Each screen uses the Classic’s 480 × 800 layout and synthetic data. Physical button alignment remains unverified.
 
 ### Navigation and sleep
 

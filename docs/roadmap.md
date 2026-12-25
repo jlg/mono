@@ -5,7 +5,7 @@ The [spikes](spikes/README.md) established feasibility. The [v1 contract](../pro
 
 ## Progress before delivery
 
-**Handheld work:** Follow the [X4 Classic migration plan](x4-classic-port.md). Keep the existing simulator usable throughout the port.
+**Handheld work:** The [Classic build and simulator](x4-classic-port.md) are ready for review. Recovery checks require the device.
 The M1–M5 results below predate the hardware change.
 
 **M1 complete.** All three [build checks](development.md#firmware-builds) passed against the pinned dependencies.
@@ -31,9 +31,9 @@ M7 can start independently. A music adapter remains optional.
 
 ## X4 Classic port · Before delivery
 
-- Replace the X3 startup build with one ESP32-S3 target. Check the application against both Classic slots.
-- Verify all five screens and controls at 480 × 800 in both themes. Refresh the simulator comparison.
-- Repeat native, desktop and connected tests. Record Classic build results separately from hardware measurements.
+**Complete on the workstation.** The [ESP32-S3 startup image](development.md#classic-startup-build) fits both provisional slots.
+Both themes passed desktop readback checks across [all five screens](design/simulator.png).
+Native tests and connected fixture checks passed. Physical display and input checks remain open.
 
 ## Physical X4 Classic required
 

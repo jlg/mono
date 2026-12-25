@@ -36,7 +36,7 @@ Keep input responsive during network requests and display transfers. Preserve th
 
 Pass the theme separately from navigation state. Use [the simulator switch](development.md#interactive-simulator) to preview each theme.
 Both themes render the same fixtures, sleep indicator and button positions.
-Swiss uses DejaVu Sans Bold. Retro uses DejaVu Sans Mono Bold.
+Swiss uses DejaVu Sans Bold. Long headings and album suggestions use body text when the title font would truncate them. Retro uses DejaVu Sans Mono Bold.
 Render small Retro labels and body text at native resolution for readability.
 Use 2× pixels for Retro titles and 8× pixels for the clock.
 Text fonts include Latin-1 letters. Clock fonts contain digits and a colon.
@@ -92,8 +92,7 @@ The [combined build](spikes/memory-budget.md) exceeded the C3 sample app slot. T
 
 ## Build decisions
 
-[ADR 0009](adrs/0009-x4-classic.md) selects the X4 Classic (V2). The ESP32-S3 port is pending.
-The current builds and previews still use X3 geometry.
+[ADR 0009](adrs/0009-x4-classic.md) selects the X4 Classic (V2). The ESP32-S3 startup build and simulator share the Classic geometry.
 
 ### Desktop simulator
 
@@ -104,8 +103,7 @@ Follow the [development setup and image checks](development.md).
 |---|---|
 | `desktop` | Native C++17 executable with SDL2, keyboard input, local files, host networking and a controllable clock |
 | `native` | Headless tests with simulated time, power and network failures |
-| `xteink-x3` | Legacy ESP32-C3 startup check only |
-| `xteink-x4-classic` | Planned replacement for the legacy environment. Unavailable until the port lands. |
+| `xteink-x4-classic` | ESP32-S3 startup logo and button polling. Shared navigation on hardware awaits M9. |
 
 The [M2 simulator](development.md#interactive-simulator) runs the shared navigation logic with synthetic screens.
 At exactly 1,000 ms, the default navigation window has closed.
@@ -118,7 +116,7 @@ Share navigation, themes, rendering and protocol logic across targets.
 Isolate display, input, storage, network, clock and power behind small interfaces.
 Keep Arduino, FreeInk hardware drivers and SDL2 inside platform adapters.
 
-Use one packed frame on the Classic and simulator after the port.
+Use one packed frame on the Classic and simulator.
 The native 800 × 480 buffer uses 100 bytes per row and **48,000 bytes** total.
 Prefer drawing directly into the driver's buffer. Account for the panel's landscape orientation.
 Make buffer ownership explicit. Reuse bounded storage across redraws.

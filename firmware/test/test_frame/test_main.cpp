@@ -11,29 +11,46 @@ void tearDown() {}
 static uint8_t frame[mono::frameBytes];
 
 void test_portrait_mapping() {
+    using namespace mono;
+    TEST_ASSERT_EQUAL(480, width);
+    TEST_ASSERT_EQUAL(800, height);
+    TEST_ASSERT_EQUAL(100, stride);
+    TEST_ASSERT_EQUAL(48000, frameBytes);
+    std::memset(frame, 0, frameBytes);
     frame[0] = 0x81;
-    frame[mono::frameBytes - 1] = 0x01;
-    TEST_ASSERT_TRUE(mono::isWhite(frame, 527, 0));
-    TEST_ASSERT_FALSE(mono::isWhite(frame, 527, 1));
-    TEST_ASSERT_TRUE(mono::isWhite(frame, 527, 7));
-    TEST_ASSERT_TRUE(mono::isWhite(frame, 0, 791));
+    frame[1] = 0x80;
+    frame[stride-1] = 0x01;
+    frame[frameBytes-stride] = 0x80;
+    frame[frameBytes-1] = 0x01;
+    TEST_ASSERT_TRUE(isWhite(frame, width-1, 0));
+    TEST_ASSERT_FALSE(isWhite(frame, width-1, 1));
+    TEST_ASSERT_TRUE(isWhite(frame, width-1, 7));
+    TEST_ASSERT_TRUE(isWhite(frame, width-1, 8));
+    TEST_ASSERT_FALSE(isWhite(frame, width-1, 9));
+    TEST_ASSERT_TRUE(isWhite(frame, width-1, height-1));
+    TEST_ASSERT_TRUE(isWhite(frame, 0, 0));
+    TEST_ASSERT_TRUE(isWhite(frame, 0, height-1));
 }
 
 void test_startup_frame() {
-    mono::drawStartup(frame);
-    TEST_ASSERT_TRUE(mono::isWhite(frame, 0, 0));
-    TEST_ASSERT_FALSE(mono::isWhite(frame, 64, 346));
-    TEST_ASSERT_TRUE(mono::isWhite(frame, 64, 446));
-    TEST_ASSERT_FALSE(mono::isWhite(frame, 463, 366));
-    TEST_ASSERT_TRUE(mono::isWhite(frame, 464, 366));
+    using namespace mono;
+    drawStartup(frame);
+    constexpr int left = (width-400)/2, top = (height-100)/2;
+    TEST_ASSERT_TRUE(isWhite(frame, left-1, top));
+    TEST_ASSERT_FALSE(isWhite(frame, left, top));
+    TEST_ASSERT_TRUE(isWhite(frame, left, top-1));
+    TEST_ASSERT_FALSE(isWhite(frame, left, top+99));
+    TEST_ASSERT_TRUE(isWhite(frame, left, top+100));
+    TEST_ASSERT_FALSE(isWhite(frame, left+399, top+20));
+    TEST_ASSERT_TRUE(isWhite(frame, left+400, top+20));
 }
-
 
 namespace {
 using namespace mono;
 uint8_t reference[frameBytes];
 
 bool hasPixel(int x, int y, int w, int h, bool white) {
+    TEST_ASSERT_TRUE(x >= 0 && y >= 0 && w > 0 && h > 0 && x+w <= width && y+h <= height);
     for (int row = y; row < y+h; ++row) {
         for (int col = x; col < x+w; ++col) {
             if (isWhite(frame, col, row) == white) return true;
@@ -57,13 +74,13 @@ void test_all_screens_and_sleep_overlay() {
             view.asleep = false;
             drawView(frame, view, theme);
             TEST_ASSERT_TRUE(hasInk(24, 20, 350, 64));
-            TEST_ASSERT_TRUE(hasInk(24, 100, 480, 570));
+            TEST_ASSERT_TRUE(hasInk(24, 100, width-48, 570));
             TEST_ASSERT_FALSE(hasInk(0, 0, 12, height));
             TEST_ASSERT_FALSE(hasInk(width-12, 0, 12, height));
             if (screen == Screen::Music || screen == Screen::NowPlaying) {
                 for (int i = 0; i < 4; ++i) {
                     TEST_ASSERT_EQUAL(screen == Screen::Music || i == 0 || i == 3,
-                                      hasInk(i*132, 700, 132, 82));
+                                      hasInk(i*width/4, 700, width/4, 82));
                 }
             }
             view.asleep = true;
@@ -71,7 +88,7 @@ void test_all_screens_and_sleep_overlay() {
             TEST_ASSERT_TRUE(std::memcmp(reference, frame, frameBytes) != 0);
             for (int x = 0; x < width; ++x) {
                 for (int y = 0; y < height; ++y) {
-                    if (x >= 389 && x <= 422 && y >= 36 && y <= 69) continue;
+                    if (x >= width-139 && x <= width-106 && y >= 36 && y <= 69) continue;
                     if (isWhite(reference, x, y) != isWhite(frame, x, y)) {
                         TEST_FAIL_MESSAGE("Sleep changed pixels outside the moon");
                     }
@@ -87,11 +104,11 @@ void test_shuffle_icon_above_fourth_button() {
     for (auto theme : {Theme::Swiss, Theme::Retro}) {
         drawView(frame, view, theme);
         // Two separate arrowheads with a clear gap between them.
-        TEST_ASSERT_TRUE(hasInk(477, 725, 12, 8));
-        TEST_ASSERT_TRUE(hasInk(477, 750, 12, 8));
-        TEST_ASSERT_FALSE(hasInk(477, 740, 12, 3));
-        TEST_ASSERT_FALSE(hasInk(396, 700, 36, 82));
-        TEST_ASSERT_FALSE(hasInk(492, 700, 36, 82));
+        TEST_ASSERT_TRUE(hasInk(7*width/8+15, 725, 12, 8));
+        TEST_ASSERT_TRUE(hasInk(7*width/8+15, 750, 12, 8));
+        TEST_ASSERT_FALSE(hasInk(7*width/8+15, 740, 12, 3));
+        TEST_ASSERT_FALSE(hasInk(3*width/4, 700, width/8-30, 82));
+        TEST_ASSERT_FALSE(hasInk(7*width/8+30, 700, width/8-30, 82));
     }
 }
 
@@ -101,18 +118,18 @@ void test_long_titles_stay_in_their_rows() {
         view.screen = Screen::Agenda;
         drawView(frame, view, theme);
         // Long Portuguese fixture at 11:15 wraps to two lines.
-        TEST_ASSERT_TRUE(hasInk(184, 538, 310, 41));
-        TEST_ASSERT_TRUE(hasInk(184, 581, 310, 50));
-        TEST_ASSERT_FALSE(hasInk(184, 635, 310, 10));
+        TEST_ASSERT_TRUE(hasInk(168, 538, width-202, 41));
+        TEST_ASSERT_TRUE(hasInk(168, 581, width-202, 50));
+        TEST_ASSERT_FALSE(hasInk(168, 635, width-202, 10));
         view.screen = Screen::NowPlaying;
         drawView(reference, view, theme);
         view.album = 5;
         drawView(frame, view, theme);
         const bool whiteTitle = theme == Theme::Retro;
-        TEST_ASSERT_TRUE(hasPixel(30, 455, 468, 74, whiteTitle));
-        TEST_ASSERT_TRUE(hasPixel(30, 455, 468, 74, !whiteTitle));
-        TEST_ASSERT_FALSE(hasInk(24, 529, 480, 9));
-        TEST_ASSERT_FALSE(hasInk(24, 660, 480, 30));
+        TEST_ASSERT_TRUE(hasPixel(30, 455, width-60, 74, whiteTitle));
+        TEST_ASSERT_TRUE(hasPixel(30, 455, width-60, 74, !whiteTitle));
+        TEST_ASSERT_FALSE(hasInk(24, 529, width-48, 9));
+        TEST_ASSERT_FALSE(hasInk(24, 660, width-48, 30));
         for (int x = 0; x < width; ++x) {
             for (int y = 700; y < height; ++y) {
                 if (isWhite(reference, x, y) != isWhite(frame, x, y)) {

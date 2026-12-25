@@ -1,62 +1,33 @@
-# Replace the X3 firmware target with the X4 Classic
+# X4 Classic firmware port
 
-**Planned · No firmware changes yet.** [ADR 0009](adrs/0009-x4-classic.md) selects the Xteink X4 Classic (V2).
+**Stages 1 and 2 complete on the workstation.** [ADR 0009](adrs/0009-x4-classic.md) selects the Xteink X4 Classic (V2).
 The original X4 and X4 Pro are different devices. Keep one handheld build, one desktop simulator and native tests.
-
-The [current build](development.md#firmware-builds) draws a startup image and polls keys.
-The simulator already runs navigation, both themes and local fixtures.
-First restore startup parity on the Classic. Then run the shared interface with synthetic data on hardware.
-Keep provider integration, provisioning, real MPD playback and optional gestures separate.
 
 ## 1. Replace the build and startup path
 
-Start a feature branch named `firmware/x4-classic-port`. Run the [existing checks](development.md#verification) and record baseline failures.
-
-- Replace `xteink-x3` with `xteink-x4-classic` in [PlatformIO](../firmware/platformio.ini) and the [build helper](../tools/check_firmware.sh).
-  Replace `src/x3/` with `src/device/`. Exclude device sources from both host builds and desktop sources from firmware.
-  Remove C3 pin assignments, `setDisplayX3()` and X3 flags. Leave the SDK submodule intact.
-- Follow the pinned [FreeInk x4c example](../firmware/vendor/freeink-sdk/platformio.sample.ini) and [board notes](../firmware/vendor/freeink-sdk/docs/xteink-x4c-support.md).
-  Use `esp32-s3-devkitc1-n16r8`, Arduino, `BOARD_HAS_PSRAM`, `FREEINK_DEVICE_X4CLASSIC=1` and `USE_BLOCK_DEVICE_INTERFACE=1`.
-  Keep single buffering. Record the resolved Xtensa compiler and confirm 16 MiB flash and octal PSRAM build settings.
-- Replace the generic C3 partition layout with a build-only CSV matching the [inspected Classic image](spikes/xteink-x4-classic.md#desktop-inspection).
-  Check both 8,257,536-byte app slots with the existing size checker. Record image length and margins.
-  The SDK calls the filesystem `spiffs`. Licorice 20261124 labels it `littlefs`. Preserve the stock partition and its contents.
-- Initialize power, controls and display through the Classic profile. Retain automatic SSD1677, UC8179 and UC8279 detection.
-  Check the buffer and native 800 × 480 geometry before drawing. Report initialization failures over serial and skip unsafe transfers.
+The previous build passed the native, desktop, theme, slot and connected checks before migration.
+The [Classic build](development.md#classic-startup-build) uses the pinned FreeInk SDK and the ESP32-S3 N16R8 board profile.
+[Startup](../firmware/src/device/main.cpp) holds the power rail, initializes buttons and probes the display before drawing the logo.
+It checks the controller, buffer, dimensions and stride before transferring the frame.
+The loop polls buttons. Navigation and fixture screens currently run only in the simulator.
 
 ## 2. Port the shared renderer and simulator
 
-Land steps 1 and 2 together. The startup image and desktop tests share [frame geometry](../firmware/src/frame.h).
+The [shared frame](../firmware/src/frame.h) maps 480 × 800 portrait pixels onto 800 × 480 native storage.
+The [simulator comparison](design/simulator.png) shows all five screens in Swiss and Retro.
+Desktop tests compare SDL pixels with the packed frame, including sleep, empty lists and stale data.
+Visual review covered accented text, long titles, both album selections and playback controls.
+The four action positions assume equal spacing until hardware testing.
 
-- Test the new bounds first. Replace hardcoded edge samples such as `(527, 0)` and `(0, 791)` before running narrower frames.
-  Check every sampled rectangle fits. Test corner pixels, bit order, byte boundaries and the centered startup logo.
-- Set portrait width to 480 and height to 800. Keep the landscape buffer with a 100-byte stride and 48,000 bytes total.
-  Use the same constants for FreeInkUI, SDL2 and tests. Leave simulator arguments and keyboard controls unchanged.
-- Reflow [both themes](../firmware/src/screens.cpp) at native resolution. Derive right edges, artwork centering and four action positions from available width.
-  Review the battery, moon, clock, wrapping, ellipses, weather columns and playback controls.
-  Keep physical button meanings and unchanged-screen redraw suppression.
-- Exercise all five screens in Swiss and Retro with accented text, long titles, empty data, stale data and sleep.
-  Compare desktop readback against the packed frame. Check for clipping and overlap visually.
-  Regenerate the simulator comparison with synthetic data and update its caption. Keep the original design mockups labelled as concepts.
-
-**Before delivery:** Run the following from the repository root after updating the helper. These checks never flash hardware.
+Run the [firmware checks](development.md#firmware-builds) and [integration check](development.md#integration-check) from the repository root.
+Neither command flashes hardware.
 
 ```sh
 tools/check_firmware.sh
 .venv/bin/python tools/check_integration.py
 ```
 
-The helper must run native and desktop tests, both theme smoke tests, the S3 build and both slot checks.
-Verify the following individual commands in [development setup](development.md#firmware-builds) when replacing the legacy commands.
-
-```sh
-.venv/bin/python -m platformio run -d firmware -e xteink-x4-classic -j 4
-build=firmware/.pio/build/xteink-x4-classic
-.venv/bin/python tools/check_firmware_size.py "$build/firmware.bin" "$build/partitions.bin" --slot app0 --slot app1
-```
-
-Confirm no active Mono build, source filter, test or helper requires the X3.
-Preserve earlier measurements and append-only ADRs. Record the S3 results separately from M1.
+Keep provider integration, provisioning, real MPD playback and optional gestures separate.
 
 ## 3. Establish recovery before device testing
 

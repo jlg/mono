@@ -53,7 +53,7 @@ def header(directory):
     yield "#include <FreeInkUIFont.h>"
     yield "namespace mono::fonts {"
     for theme, face, sizes in [
-        ("swiss", "DejaVuSans-Bold.ttf", [(27, 1), (35, 1), (48, 1), (145, 1)]),
+        ("swiss", "DejaVuSans-Bold.ttf", [(25, 1), (35, 1), (48, 1), (145, 1)]),
         ("retro", "DejaVuSansMono-Bold.ttf", [(27, 1), (34, 1), (22, 2), (19, 8)]),
     ]:
         for role, (size, scale) in zip(["Small", "Body", "Title", "Clock"], sizes):

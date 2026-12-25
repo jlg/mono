@@ -34,7 +34,7 @@ The [PlatformIO manifest](../firmware/platformio.ini) selects dependencies. Git 
 | PlatformIO native | `native@1.2.1` |
 | Unity (native tests) | `throwtheswitch/Unity@2.6.1` |
 | PioArduino ESP32 platform | [55.03.37 archive](https://github.com/pioarduino/platform-espressif32/releases/download/55.03.37/platform-espressif32.zip) |
-| Arduino ESP32 / RISC-V GCC (legacy X3 build) | 3.3.7 / 14.2.0+20251107, supplied by the platform |
+| Arduino ESP32 / Xtensa GCC | 3.3.7 / 14.2.0+20251107, supplied by the platform |
 | [FreeInk SDK and UI](https://github.com/Free-Ink/freeink-sdk/tree/4aee76c9d865acfadceb27cd3d44c725b46d9f57) | `4aee76c9d865acfadceb27cd3d44c725b46d9f57` |
 | SdFat | `greiman/SdFat@2.3.1` |
 | ArduinoJson | `bblanchon/ArduinoJson@7.4.2` |
@@ -44,9 +44,8 @@ The [desktop spike](spikes/freeinkui-desktop-rendering.md) documents a compiler 
 
 ## Firmware builds
 
-**Current checkout · Build only.** The simulator uses 528 × 792 and the startup image targets the ESP32-C3.
-Never flash these artifacts to the Classic. The [migration plan](x4-classic-port.md) lists the future Xtensa build and checks.
-The X3 commands below remain necessary until the helper and manifest change together.
+**Build only.** The simulator uses 480 × 800. The handheld build targets the ESP32-S3 Classic.
+Do not flash these artifacts. [Verify recovery and the actual layout](x4-classic-port.md#3-establish-recovery-before-device-testing) before any writes.
 
 Run `tools/check_firmware.sh` after setup. It takes no arguments and stops on the first failure.
 Allow network access for the first build. PlatformIO caches packages under `~/.platformio`.
@@ -60,9 +59,9 @@ SDL_VIDEODRIVER=dummy .venv/bin/python -m platformio test -d firmware -e desktop
 .venv/bin/python -m platformio run -d firmware -e desktop
 SDL_VIDEODRIVER=dummy firmware/.pio/build/desktop/program --once --theme swiss
 SDL_VIDEODRIVER=dummy firmware/.pio/build/desktop/program --once --theme retro
-.venv/bin/python -m platformio run -d firmware -e xteink-x3 -j 4
-build=firmware/.pio/build/xteink-x3
-.venv/bin/python tools/check_firmware_size.py "$build/firmware.bin" "$build/partitions.bin"
+.venv/bin/python -m platformio run -d firmware -e xteink-x4-classic -j 4
+build=firmware/.pio/build/xteink-x4-classic
+.venv/bin/python tools/check_firmware_size.py "$build/firmware.bin" "$build/partitions.bin" --slot app0 --slot app1
 ```
 
 ### Interactive simulator
@@ -117,6 +116,21 @@ Rasterization can vary with library versions. Keep the [font notice](../firmware
 python3 tools/build_fonts.py /usr/share/fonts/truetype/dejavu
 tools/check_firmware.sh
 ```
+
+### Classic startup build
+
+The `esp32-s3-devkitc1-n16r8` profile specifies 16 MiB flash and 8 MiB octal PSRAM (`qio_opi`).
+PlatformIO reported 26,100 bytes of static RAM. The driver allocates one 48,000-byte frame at runtime.
+The ELF includes SSD1677, UC8179 and UC8279 drivers. Startup draws the logo and polls buttons.
+
+| Application image | Slot | Capacity in bytes | Remaining bytes |
+|---|---|---:|---:|
+| 456,672 bytes | app0 | 8,257,536 | 7,800,864 |
+| 456,672 bytes | app1 | 8,257,536 | 7,800,864 |
+
+The [build-only CSV](../firmware/x4-classic.csv) produced a partition table matching the [Licorice 20261124 image](spikes/xteink-x4-classic.md#desktop-inspection).
+The SDK notes name the filesystem `spiffs`. The stock image uses `littlefs` with subtype `0x83`.
+Preserve the device’s existing partition table and filesystem. These results establish neither hardware compatibility nor runtime memory use.
 
 ### M1 baseline
 

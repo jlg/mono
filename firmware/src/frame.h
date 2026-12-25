@@ -3,12 +3,12 @@
 #include <cstdint>
 
 namespace mono {
-constexpr int width = 528;
-constexpr int height = 792;
+constexpr int width = 480;
+constexpr int height = 800;
 // The landscape panel stores portrait columns from right to left.
 constexpr int stride = height / 8;
 constexpr int frameBytes = width * stride;
-static_assert(frameBytes == 52272);
+static_assert(frameBytes == 48000);
 
 // The caller owns the packed frame and keeps it unchanged during transfer.
 void drawStartup(uint8_t* frame);
