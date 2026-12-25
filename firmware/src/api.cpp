@@ -38,6 +38,24 @@ public:
 
 bool digit(char c) { return c >= '0' && c <= '9'; }
 
+// Reject invalid sequences before any string reaches the renderer.
+bool utf8(const std::string& body) {
+    size_t i = 0;
+    while (i < body.size()) {
+        unsigned char first = body[i++];
+        if (first < 0x80) continue;
+        if (first < 0xc2 || first > 0xf4) return false;
+        size_t count = first < 0xe0 ? 1 : first < 0xf0 ? 2 : 3;
+        if (count > body.size() - i) return false;
+        unsigned char second = body[i];
+        if ((first == 0xe0 && second < 0xa0) || (first == 0xed && second >= 0xa0) ||
+            (first == 0xf0 && second < 0x90) || (first == 0xf4 && second >= 0x90)) return false;
+        for (size_t j = 0; j < count; ++j)
+            if ((body[i++] & 0xc0) != 0x80) return false;
+    }
+    return true;
+}
+
 // ArduinoJson also accepts single quotes, unquoted keys and non-JSON numbers.
 // Check token syntax and the end of the root object before deserialization.
 bool tokens(const std::string& s) {
@@ -89,7 +107,7 @@ bool tokens(const std::string& s) {
 }
 
 bool parse(const std::string& body, Source source, JsonDocument& doc) {
-    return body.size() <= limit(source) && tokens(body) && !deserializeJson(doc, body);
+    return body.size() <= limit(source) && utf8(body) && tokens(body) && !deserializeJson(doc, body);
 }
 
 bool label(Value v, std::string& out, size_t max = 96) {

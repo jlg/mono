@@ -43,6 +43,9 @@ void bounds() {
     TEST_ASSERT_TRUE(decodeDashboard(body, d));
     TEST_ASSERT_FALSE(decodeDashboard(body + " ", d));
     TEST_ASSERT_FALSE(decodeDashboard("{}junk", d));
+    auto malformed = body;
+    malformed[malformed.find("Overnight")] = char(0xff);
+    TEST_ASSERT_FALSE(decodeDashboard(malformed, d));
     TEST_ASSERT_FALSE(decodeDashboard(readBody("examples/dashboard.json") + "{}", d));
     TEST_ASSERT_EQUAL_STRING("Overnight", d.current.title.c_str());
     TEST_ASSERT_TRUE(d.current.active(d.now.instant));
@@ -87,9 +90,25 @@ void dashboardCache() {
     TEST_ASSERT_TRUE(cache.today.weather.status == Status::Stale);
     cache.tick(3600000);
     TEST_ASSERT_EQUAL_STRING("Reunião São João", cache.upcoming()->title.c_str());
+    TEST_ASSERT_TRUE(decodePage(Source::Agenda, readBody("examples/agenda.json"), cache.agenda));
+    cache.tick(8*3600000);
+    TEST_ASSERT_EQUAL_STRING("Workshop", cache.upcoming()->title.c_str());
     cache.tick(86400000);
+    TEST_ASSERT_EQUAL_INT(0, cache.agenda.count());
     TEST_ASSERT_TRUE(cache.today.calendar.status == Status::Unavailable);
     TEST_ASSERT_NULL(cache.upcoming());
+}
+
+void mornings() {
+    Cache cache;
+    auto body = readBody("examples/dashboard.json");
+    body.replace(body.find("2026-03-29T02:10:00+01:00"), 25, "2026-10-24T06:00:00+01:00");
+    TEST_ASSERT_TRUE(cache.update(body, 0));
+    TEST_ASSERT_EQUAL_UINT64(25*3600000, cache.untilMorning(0));
+    body.replace(body.find("2026-10-24T06:00:00+01:00"), 25, "2026-03-28T06:00:00+00:00");
+    body.replace(body.find("2026-10-25T01:00:00+00:00"), 25, "2026-03-29T02:00:00+01:00");
+    TEST_ASSERT_TRUE(cache.update(body, 0));
+    TEST_ASSERT_EQUAL_UINT64(23*3600000, cache.untilMorning(0));
 }
 
 void pagination() {
@@ -115,6 +134,7 @@ void pagination() {
 int main() {
     UNITY_BEGIN();
     RUN_TEST(dashboardCache);
+    RUN_TEST(mornings);
     RUN_TEST(pagination);
     RUN_TEST(contract);
     RUN_TEST(bounds);

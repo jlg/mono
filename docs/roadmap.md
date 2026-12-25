@@ -9,7 +9,8 @@ The [spikes](spikes/README.md) established feasibility. The [v1 contract](../pro
 **M4 complete.** The [fixture server](development.md#run-the-fixture-server) is ready for simulator integration.
 **M2 complete.** The [interactive simulator](development.md#interactive-simulator) supports navigation, delayed refresh, sleep and wake.
 **M3 complete.** [Swiss and Retro](design/simulator.png) render all five screens, including long titles and accented text.
-**Next is M5.** Connect the simulator to the local fixture server and test outages.
+**M5 complete.** The [connected simulator](development.md#connect-the-simulator) handles paginated data, outages and automatic recovery.
+**Next is M6.** Integrate calendar and weather providers. Keep live checks opt-in.
 
 | Milestone | Done when |
 |---|---|

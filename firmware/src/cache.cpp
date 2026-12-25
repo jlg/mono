@@ -33,10 +33,19 @@ bool Cache::update(const std::string& body, uint64_t ms) {
     return true;
 }
 
-int64_t Cache::localSeconds() const {
+int64_t Cache::localSeconds(uint64_t ms) const {
+    int64_t utc = today.now.instant + static_cast<int64_t>((ms - synced) / 1000);
     const auto& change = today.transition;
-    return instant + (!change.local.empty() && instant >= change.instant ?
+    return utc + (!change.local.empty() && utc >= change.instant ?
                       change.offset : today.now.offset);
+}
+
+uint64_t Cache::untilMorning(uint64_t ms) const {
+    const auto now = localSeconds(ms);
+    const auto target = ((now - 6*3600) / 86400 + 1)*86400 + 6*3600;
+    uint64_t delay = (target - now)*1000 - (ms - synced)%1000;
+    // The offset can change between now and the next Lisbon morning.
+    return delay + (target - localSeconds(ms + delay))*1000;
 }
 
 bool Cache::tick(uint64_t ms) {
@@ -44,13 +53,15 @@ bool Cache::tick(uint64_t ms) {
     auto previous = instant;
     instant = today.now.instant + static_cast<int64_t>((ms - synced) / 1000);
     if (!time.empty() && previous/60 == instant/60 && ms != synced) return false;
-    std::time_t local = localSeconds();
+    std::time_t local = localSeconds(ms);
     std::tm civil{};
     gmtime_r(&local, &civil);
     char stamp[24];
     std::strftime(stamp, sizeof(stamp), "%Y-%m-%dT%H:%M", &civil);
     date.assign(stamp, 10);
     time.assign(stamp+11, 5);
+    if (agenda.date != date) agenda = {};
+    if (!hourly.hours.empty() && hourly.hours.back().time.instant + 3600 <= instant) hourly = {};
     if (date != today.now.local.substr(0, 10)) {
         today.calendar = {};
         today.weather = {};
@@ -61,6 +72,11 @@ bool Cache::tick(uint64_t ms) {
 }
 
 const Appointment* Cache::upcoming() const {
+    if (today.calendar.status == Status::Stale && agenda.date == date &&
+        agenda.updated.instant >= today.calendar.updated.instant) {
+        for (const auto& event : agenda.events)
+            if (event.end.instant > instant) return &event;
+    }
     if (today.current.active(instant)) return &today.current;
     if (today.next.end.instant > instant && !today.next.title.empty()) return &today.next;
     return nullptr;

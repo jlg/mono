@@ -6,6 +6,16 @@ void Sync::finish(Navigation& nav, uint64_t now, const Response& response) {
     if (source == Source::Dashboard) {
         auto calendar = data.today.calendar.status, weather = data.today.weather.status;
         bool ok = data.update(response.status == 200 ? response.body : "", now);
+        if (data.today.calendar.status != Status::Fresh && data.agenda.status == Status::Fresh) {
+            data.agenda.fail();
+            agendaDue = 0;
+            if (nav.view().screen == Screen::Agenda) nav.redraw();
+        }
+        if (data.today.weather.status != Status::Fresh && data.hourly.status == Status::Fresh) {
+            data.hourly.fail();
+            hourlyDue = 0;
+            if (nav.view().screen == Screen::Weather) nav.redraw();
+        }
         bool fresh = data.today.calendar.status == Status::Fresh && data.today.weather.status == Status::Fresh;
         dashboardDue = now + (fresh ? 60000 : 10000);
         if (nav.view().screen == Screen::Today &&
@@ -28,8 +38,12 @@ void Sync::finish(Navigation& nav, uint64_t now, const Response& response) {
     }
     if (pending) return;
     auto previous = cached.status;
-    if (complete) cached = snapshot.take();
-    else cached.fail();
+    if (complete) {
+        auto next = snapshot.take();
+        if (agenda && !data.date.empty() && next.date != data.date) complete = false;
+        else cached = std::move(next);
+    }
+    if (!complete) cached.fail();
     snapshot = {};
     due = now + (cached.status == Status::Fresh ? 60000 : 10000);
     if (nav.view().screen == (agenda ? Screen::Agenda : Screen::Weather) &&
@@ -45,7 +59,11 @@ void Sync::poll(Navigation& nav, uint64_t now, bool refresh) {
         asleep = true;
         return;
     }
-    if (data.tick(now) && (screen == Screen::Today || screen == Screen::Agenda)) nav.redraw();
+    if (data.tick(now)) {
+        if (screen == Screen::Today || screen == Screen::Agenda ||
+            (screen == Screen::Weather && !data.hourly.count())) nav.redraw();
+        nav.setRows(data.hourly.count(), data.agenda.count());
+    }
     if (refresh || asleep) dashboardDue = agendaDue = hourlyDue = 0;
     asleep = false;
     Response result;

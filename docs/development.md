@@ -214,3 +214,14 @@ The certificate must cover that IP address. Keep the synthetic key in the enviro
 The connected `--once` check returns failure when the dashboard request fails.
 Press R for a data refresh. Sleep cancels pending requests. Wake refreshes data.
 Music remains simulated. Without `--connect`, all screens retain their standalone fixtures.
+
+### Integration check
+
+Run `.venv/bin/python tools/check_integration.py` from the repository root.
+It requires the desktop build dependencies, Go, OpenSSL and loopback access. It takes no arguments.
+The helper uses a temporary certificate, random key, ephemeral port and SDL dummy driver.
+It builds the desktop tests and restores the simulator executable afterwards.
+
+The same client reads all 24 forecast hours, then survives server shutdown and two restarts.
+Check stale data, partial recovery, a successful empty calendar, rejected credentials and missing trust.
+A stalled loopback listener tests navigation and sleep cancellation. No provider accounts or hardware are involved.

@@ -53,7 +53,7 @@ bool showInitialView(SDL_Window* window, const View& view, Theme theme, const Ca
 bool runEventLoop(SDL_Window* window, Navigation& nav, uint32_t refreshMs, Theme theme, Sync* sync) {
     Refresh transfer;
     const auto start = SDL_GetTicks64();
-    uint64_t advance = 0, due = 0, mornings = 0;
+    uint64_t advance = 0, due = 0, previous = 0;
     while (!nav.poweredOff()) {
         SDL_Event event{};
         const bool received = SDL_WaitEventTimeout(&event, 16);
@@ -62,10 +62,17 @@ bool runEventLoop(SDL_Window* window, Navigation& nav, uint32_t refreshMs, Theme
         if (key == SDLK_ESCAPE || (received && event.type == SDL_QUIT)) return true;
         if (key == SDLK_F1) advance += 600000;
         if (key == SDLK_F2) advance += hour;
-        if (key == SDLK_F3) advance += day - (SDL_GetTicks64() - start + advance + 3 * hour) % day;
-        const auto now = SDL_GetTicks64() - start + advance;
-        nav.tick(now, morningCount(now) != mornings);
-        mornings = morningCount(now);
+        const bool synced = sync && !sync->data.date.empty();
+        auto now = SDL_GetTicks64() - start + advance;
+        if (key == SDLK_F3) {
+            auto jump = synced ? sync->data.untilMorning(now) : day - (now + 3*hour) % day;
+            advance += jump;
+            now += jump;
+        }
+        bool morning = synced ? sync->data.untilMorning(previous) <= now - previous :
+                                morningCount(now) != morningCount(previous);
+        nav.tick(now, morning);
+        previous = now;
 
         if (now >= due && transfer.finish()) {
             expand();

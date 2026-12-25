@@ -132,7 +132,9 @@ Expand pixels for SDL2 only on the desktop.
 - Confirm button alignment, access to Settings and long-press timing on real hardware.
 - Test interrupted queue replacement.
 
-### M5.1 · Shared data decoder
+## M5 · Simulator integration
+
+### Shared data decoder
 
 Both builds compile the same ArduinoJson decoder for dashboard, agenda and hourly responses.
 Check the complete body limit before parsing. Validate each candidate before replacing usable data.
@@ -144,9 +146,24 @@ Peak requested JSON storage was 6,214 bytes on the desktop, with a 32 KiB alloca
 This excludes allocator overhead, input, decoded objects, stack and networking.
 The X3 startup image discards unused decoder code. Hardware memory measurements remain pending.
 
-### M5.4 · Detail screens
+### Detail screens
 
 Fetch Agenda and Weather on demand. Decode each response before requesting the next cursor.
 Keep the previous view until the new snapshot completes. Restart once after cursor expiry.
 Reject repeated cursors, inconsistent snapshots and reversed times. Limit each desktop snapshot to 16 pages.
 Keep all-day titles ahead of timed appointments. Clamp scrolling when a shorter snapshot replaces a longer one.
+
+### Connected mode
+
+The [desktop client](development.md#connect-the-simulator) polls libcurl without waiting for network traffic.
+Use one verified loopback connection at a time. Limit each request to four seconds.
+Read the dashboard every minute while awake. Refresh visible details every minute.
+Retry failed or stale reads after ten seconds. Sleep cancels the active transfer. Wake requests fresh data.
+The R key requests a data refresh. Settings and pairing remain outside this simulation.
+
+Cache validated responses in memory for the session. Preserve each usable source independently during failures.
+Show stale labels on cached information. Show unavailable when a source has no usable data.
+Advance server time locally using the supplied offset transition. Recalculate the next 06:00 reset in local time.
+Discard expired daily views and forecasts. A successful response anchors the simulated clock to server time again.
+
+The [integration check](development.md#integration-check) verifies recovery with synthetic providers and a stalled connection.
