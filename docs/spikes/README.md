@@ -18,7 +18,7 @@ Prioritize memory and input responsiveness. Music library scale can wait.
 | 09 [Packed album artwork](packed-album-art.md) | Partial | Synthetic thumbnails and cover rendered correctly |
 | 10 [Font coverage](font-coverage.md) | Partial | Portuguese text and clock font limits checked |
 
-## After delivery · Physical X3 required
+## After delivery · Physical [X4 Classic](../adrs/0009-x4-classic.md) required
 
 **All pending.** Start with recovery. Keep direct MPD control as the baseline.
 
@@ -31,7 +31,7 @@ Prioritize memory and input responsiveness. Music library scale can wait.
 
 Test cached settings and direct playback during an assistant server outage.
 
-## Alternative hardware · 25 December 2026
+## Hardware evaluation · 25 December 2026
 
 | Spike | Status | Evidence or dependency |
 |---|---|---|

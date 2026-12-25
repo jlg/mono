@@ -63,7 +63,7 @@ Returning to Today never changes playback.
 
 ## Assumptions
 
-- The X3 provides a 528 × 792 portrait display, six navigation inputs and separate Power.
+- The Classic provides two side keys, four lower buttons and separate Power.
 - moOde accepts MPD connections from the handheld. Album tags or folders identify complete releases.
 - The hardware can retain state and wake on a timer or Power press.
 
@@ -81,6 +81,9 @@ The [combined build](spikes/memory-budget.md) exceeded the sample app slot. Veri
 
 ## Build decisions
 
+[ADR 0009](adrs/0009-x4-classic.md) selects the X4 Classic (V2). The ESP32-S3 port is pending.
+The current builds and previews still use X3 geometry.
+
 ### Desktop simulator
 
 Use an [independent SDL2 simulator](adrs/0002-desktop-simulator.md) and [shared FreeInkUI renderer](adrs/0003-shared-renderer.md).
@@ -90,7 +93,7 @@ Follow the [development setup and image checks](development.md).
 |---|---|
 | `desktop` | Native C++17 executable with SDL2, keyboard input, local files, host networking and a controllable clock |
 | `native` | Headless tests with simulated time, power and network failures |
-| `xteink-x3` | ESP32-C3 firmware using Arduino and FreeInk hardware drivers |
+| `xteink-x3` | Legacy ESP32-C3 startup check only |
 
 The [M2 simulator](development.md#interactive-simulator) runs the shared navigation logic with synthetic screens.
 At exactly 1,000 ms, the default navigation window has closed.
@@ -103,7 +106,7 @@ Share navigation, themes, rendering and protocol logic across targets.
 Isolate display, input, storage, network, clock and power behind small interfaces.
 Keep Arduino, FreeInk hardware drivers and SDL2 inside platform adapters.
 
-One packed 528 × 792 frame needs **52,272 bytes**. Two need 104,544 bytes.
+Use one packed 480 × 800 frame on the Classic and simulator after the port. It needs **48,000 bytes**.
 Prefer drawing directly into the driver's buffer. Account for the panel's landscape orientation.
 Make buffer ownership explicit. Reuse bounded storage across redraws.
 Expand pixels for SDL2 only on the desktop.
@@ -122,12 +125,12 @@ Expand pixels for SDL2 only on the desktop.
 1. **Headless:** Simulate time and input. Test navigation timeout boundaries, chained presses, sleep, wake and interrupted synchronization.
 2. **Desktop:** Check both themes with icons, accented characters and long titles. Simulate slow refreshes and server outages.
 3. **Firmware:** Follow the [build checks](development.md#verification). Test direct MPD playback while the server is offline.
-4. **Hardware:** Measure peak memory, power use and display timing on the X3. Record results in the [spike index](spikes/README.md).
+4. **Hardware:** Measure peak memory, power use and display timing on the Classic. Record results in the [spike index](spikes/README.md).
 
 ## TBD
 
-- Confirm FreeInkUI supports both themes within the ESP32-C3 memory budget.
-- Verify the actual X3 controller, firmware recovery, wake latency and standby current on hardware.
+- Confirm FreeInkUI supports both themes on the ESP32-S3. Measure internal SRAM and PSRAM separately.
+- Verify the actual Classic controller, firmware recovery, wake latency and standby current on hardware.
 - Check peak RAM during HTTPS and artwork decoding. Inspect both themes for ghosting.
 - Confirm button alignment, access to Settings and long-press timing on real hardware.
 - Test interrupted queue replacement.

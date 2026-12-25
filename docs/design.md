@@ -15,6 +15,8 @@
 
 **mono is a handheld e-ink calendar, weather display and album remote.**
 
+Target the [Xteink X4 Classic (V2)](adrs/0009-x4-classic.md) with a 480 × 800 portrait display.
+
 ```text
 Google Calendar + weather provider
                 |
@@ -79,16 +81,14 @@ Ordinary wake-ups and morning resets keep the cached settings.
 
 - One trusted home network connects the handheld, server and moOde.
 - Lisbon and Europe/Lisbon are the initial location and timezone.
-- The display measures at least 3.5 inches.
 
 ## Suggestions
 
-- Prefer the Xteink X3 for a finished handheld. The Waveshare ESP32-S3 ePaper 3.97″ remains the development-board favourite.
 - Start with Swiss as the default theme.
 - Test both themes and controls before delivery with the [desktop simulator](implementation-device.md#desktop-simulator).
   Share the handheld's renderer and application logic.
 
 ## TBD
 
-- Confirm hardware availability, firmware access and battery life before choosing the final device.
+- Verify firmware access and battery life on the ordered Classic.
 - Test both themes at physical size. Check icon clarity and alignment with the front buttons.

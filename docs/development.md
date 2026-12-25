@@ -44,6 +44,8 @@ The [desktop spike](spikes/freeinkui-desktop-rendering.md) documents a compiler 
 
 ## Firmware builds
 
+The current checks cover X3 geometry and a legacy startup build. The [Classic port](adrs/0009-x4-classic.md) is pending.
+
 Run `tools/check_firmware.sh` after setup. It takes no arguments and stops on the first failure.
 Allow network access for the first build. PlatformIO caches packages under `~/.platformio`.
 Refresh the SDK with `git submodule update --init` after changing branches or pulling new pins.
@@ -100,7 +102,7 @@ Native tests replay the [navigation cases](spikes/navigation-under-refresh.md) a
 SDL tests verify keyboard input and window restoration during transfers.
 
 **Build only. Do not flash.** The generic ESP32-C3 board uses Arduino's `default.csv` test layout.
-Confirm the actual X3 controller, backup, recovery and partitions during M9.
+Never flash that build to the Classic. Verify the Classic controller, backup, recovery and partitions during M9.
 
 ### Regenerate theme fonts
 
@@ -166,7 +168,7 @@ Apply these checks as the corresponding [build targets](roadmap.md) become avail
 
 - **Go:** Format changed files with `gofmt`. Run `go test ./...` and `go vet ./...` from the server module.
   Run `go test -race ./...` on a supported host after concurrency changes.
-- **Firmware:** Run headless tests, exercise both themes in the simulator and cross-compile for the X3.
+- **Firmware:** Run headless tests, exercise both themes in the simulator and check the available cross-build.
   Follow the [device validation plan](implementation-device.md#validation-plan) and check each image below.
 - **Protocol:** Test clients and server with shared examples covering missing data, unknown fields and malformed responses.
 - **Helpers:** Document inputs and usage here. Return a nonzero exit code on failure.

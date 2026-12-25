@@ -4,9 +4,7 @@
 
 Could the X4 Classic run Mono and support wrist navigation and shake-to-refresh?
 
-**Recommendation:** Test an X4 Classic purchased directly from [Xteink EU](https://eu.xteink.com/products/xteink-x4-classic-pocket-ereader) first.
-Its extra memory and larger battery make it the preferred candidate for evaluation.
-The [design](../design.md) still favours the X3. No hardware decision has changed.
+**Decision after evaluation:** The X4 Classic has been ordered. [ADR 0009](../adrs/0009-x4-classic.md) records the new target.
 
 ## Hardware comparison
 
@@ -79,7 +77,7 @@ Compare the complete S3 binary against the actual device's application slot befo
 
 ## Firmware access and recovery
 
-Xteink guarantees unrestricted third-party firmware for direct website purchases.
+[Xteink EU](https://eu.xteink.com/products/xteink-x4-classic-pocket-ereader) guarantees unrestricted third-party firmware for direct website purchases.
 Its warranty excludes problems caused by unofficial firmware.
 [Community reports](https://github.com/crosspoint-reader/crosspoint-reader/discussions/3769) describe USB restrictions on Chinese-market Classics.
 
@@ -122,7 +120,7 @@ SDL_VIDEODRIVER=dummy .pio/build/desktop/program --once --theme retro
 ```
 
 These smoke tests used the [fixed X3 geometry](../../firmware/src/frame.h). We did not build Mono for the S3.
-Proposed simulator profiles would select either geometry. The Classic loses 48 horizontal pixels and gains eight vertical pixels.
+Use one Classic layout after the port. The Classic loses 48 horizontal pixels and gains eight vertical pixels.
 Check text wrapping, artwork and bottom button alignment in both themes.
 
 ## Motion and connectivity

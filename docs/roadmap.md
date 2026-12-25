@@ -26,7 +26,12 @@ The [spikes](spikes/README.md) established feasibility. The [v1 contract](../pro
 Use synthetic data until trusted access works. Resolve server trust and clock initialization before live device pairing.
 M7 can start independently. A music adapter remains optional.
 
-## Physical X3 required
+## X4 Classic port · Before delivery
+
+The ordered [X4 Classic (V2)](adrs/0009-x4-classic.md) is the handheld target. M1–M5 results cover the earlier builds.
+Replace the startup build and size check with ESP32-S3 equivalents. Verify both themes and controls at 480 × 800.
+
+## Physical X4 Classic required
 
 **Do not flash the combined spike image.** It exceeds the [sample app slot](spikes/memory-budget.md) by 44,032 bytes.
 
@@ -47,3 +52,4 @@ Record results under [spikes 11–14](spikes/README.md). Revisit memory and batt
 - [0006 · Direct MPD playback](adrs/0006-direct-mpd.md)
 - [0007 · Bounded local API messages](adrs/0007-local-api-messages.md)
 - [0008 · Device cache and snapshot consistency](adrs/0008-device-cache-consistency.md)
+- [0009 · X4 Classic target](adrs/0009-x4-classic.md)

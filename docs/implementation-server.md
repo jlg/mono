@@ -77,7 +77,7 @@ Test independent provider failures with the shared synthetic examples.
 ### Pairing and key rotation
 
 1. Provision server trust during Wi-Fi setup. Discover the server through local mDNS or a configured LAN address.
-2. Display a short-lived code on the X3. Require approval through an authenticated local admin page.
+2. Display a short-lived code on the handheld. Require approval through an authenticated local admin page.
 3. Bind approval to a private pairing session. Rate-limit attempts and expire the code after five minutes.
 4. Deliver the device key over verified HTTPS. Keep keys out of URLs and logs.
 
