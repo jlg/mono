@@ -33,6 +33,13 @@ Keep same-day results in memory until local midnight. Restart with empty caches.
 Refresh calendars every 15 minutes and weather hourly. Limit attempts to 15 seconds and retry failures after one minute.
 For example, a calendar timeout leaves yesterday’s events unavailable and today's successful weather unchanged.
 
+### Weather
+
+Enable [Open-Meteo](development.md#live-weather) explicitly. Default to Lisbon coordinates and Europe/Lisbon time.
+Request two forecast days with Unix timestamps. Use today's daily temperature range, maximum precipitation probability, conditions, sunrise and sunset.
+Convert the current hour and next 23 hours by instant. Round Celsius values to whole degrees.
+Map unsupported weather codes to `unknown`. Reject incomplete forecasts before replacing the cache.
+
 ### Settings
 
 **The server is the sole editor.** Support configuration uploads without reflashing the handheld.
@@ -95,7 +102,6 @@ For loss or compromise, revoke all device keys immediately. Require fresh pairin
 
 ### Operations
 
-Use Open-Meteo initially. Refresh weather hourly and calendars every 15 minutes.
 Consider SQLite and a systemd service.
 Use the [desktop simulator](implementation-device.md#desktop-simulator) to test the same local API as the handheld.
 Test partial outages, expired credentials, interrupted rotation, configuration rollback and older clients.

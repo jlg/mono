@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -26,7 +27,9 @@ func run() error {
 	key := flag.String("key", "data/server.key", "TLS private key")
 	port := flag.Int("port", 8443, "loopback HTTPS port")
 	cal := flag.String("calendar", "fresh", "fresh, empty, stale or unavailable")
-	weather := flag.String("weather", "fresh", "fresh, stale or unavailable")
+	weather := flag.String("weather", "fresh", "fresh, stale, unavailable or open-meteo")
+	latitude := flag.Float64("latitude", 38.7223, "weather latitude")
+	longitude := flag.Float64("longitude", -9.1393, "weather longitude")
 	flag.Parse()
 	token := os.Getenv("MONO_DEVICE_KEY")
 	if !tokenPattern.MatchString(token) {
@@ -47,7 +50,14 @@ func run() error {
 	default:
 		return errors.New("invalid calendar mode")
 	}
+	var weatherSource provider[forecast]
 	switch *weather {
+	case "open-meteo":
+		weatherSource, err = openMeteo(providerClient(), *latitude, *longitude)
+		if err != nil {
+			return err
+		}
+		s.weather.fixture = nil
 	case "fresh":
 	case "stale", "unavailable":
 		offline(&s.weather, now, *weather == "stale")
@@ -62,7 +72,12 @@ func run() error {
 		IdleTimeout:  30 * time.Second,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	var workers sync.WaitGroup
+	defer workers.Wait()
 	defer stop()
+	if weatherSource != nil {
+		workers.Go(func() { refresh(ctx, s, "weather", &s.weather, weatherSource) })
+	}
 	result := make(chan error, 1)
 	go func() { result <- srv.ListenAndServeTLS(*cert, *key) }()
 	select {

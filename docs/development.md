@@ -197,6 +197,18 @@ Both accept `fresh`, `stale` and `unavailable`. Calendar also accepts `empty`.
 See [fixture behaviour](implementation-server.md#m4-fixture-server) and [v1 requests](../protocol/v1/README.md).
 The server uses synthetic data and needs no provider accounts.
 
+## Live weather
+
+Follow the [fixture setup](#run-the-fixture-server) through device key creation. Replace the server command with this one.
+
+```sh
+./monod -weather open-meteo -latitude 38.7223 -longitude -9.1393
+```
+
+This sends coordinates to [Open-Meteo](https://open-meteo.com/en/docs). The example uses the Lisbon defaults.
+The calendar stays synthetic. Allow the initial refresh to finish before checking Today and Weather.
+Keep the server running for the [connected simulator](#connect-the-simulator).
+
 ## Verification
 
 Apply these checks as the corresponding [build targets](roadmap.md) become available.
