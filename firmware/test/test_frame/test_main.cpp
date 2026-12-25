@@ -1,3 +1,4 @@
+#include "fixtures.h"
 #include "frame.h"
 #include <unity.h>
 #include "fonts/themes.h"
@@ -67,12 +68,12 @@ void test_all_screens_and_sleep_overlay() {
     for (auto screen : {Screen::Today, Screen::Weather, Screen::Agenda, Screen::Music, Screen::NowPlaying}) {
         View view;
         view.screen = screen;
-        drawView(reference, view, Theme::Swiss);
-        drawView(frame, view, Theme::Retro);
+        drawView(reference, view, Theme::Swiss, fixtures());
+        drawView(frame, view, Theme::Retro, fixtures());
         TEST_ASSERT_TRUE(std::memcmp(reference, frame, frameBytes) != 0);
         for (auto theme : {Theme::Swiss, Theme::Retro}) {
             view.asleep = false;
-            drawView(frame, view, theme);
+            drawView(frame, view, theme, fixtures());
             TEST_ASSERT_TRUE(hasInk(24, 20, 350, 64));
             TEST_ASSERT_TRUE(hasInk(24, 100, width-48, 570));
             TEST_ASSERT_FALSE(hasInk(0, 0, 12, height));
@@ -84,7 +85,7 @@ void test_all_screens_and_sleep_overlay() {
                 }
             }
             view.asleep = true;
-            drawView(reference, view, theme);
+            drawView(reference, view, theme, fixtures());
             TEST_ASSERT_TRUE(std::memcmp(reference, frame, frameBytes) != 0);
             for (int x = 0; x < width; ++x) {
                 for (int y = 0; y < height; ++y) {
@@ -102,7 +103,7 @@ void test_shuffle_icon_above_fourth_button() {
     View view;
     view.screen = Screen::Music;
     for (auto theme : {Theme::Swiss, Theme::Retro}) {
-        drawView(frame, view, theme);
+        drawView(frame, view, theme, fixtures());
         // Two separate arrowheads with a clear gap between them.
         TEST_ASSERT_TRUE(hasInk(7*width/8+15, 725, 12, 8));
         TEST_ASSERT_TRUE(hasInk(7*width/8+15, 750, 12, 8));
@@ -116,15 +117,15 @@ void test_long_titles_stay_in_their_rows() {
     for (auto theme : {Theme::Swiss, Theme::Retro}) {
         View view;
         view.screen = Screen::Agenda;
-        drawView(frame, view, theme);
+        drawView(frame, view, theme, fixtures());
         // Long Portuguese fixture at 11:15 wraps to two lines.
         TEST_ASSERT_TRUE(hasInk(168, 538, width-202, 41));
         TEST_ASSERT_TRUE(hasInk(168, 581, width-202, 50));
         TEST_ASSERT_FALSE(hasInk(168, 635, width-202, 10));
         view.screen = Screen::NowPlaying;
-        drawView(reference, view, theme);
+        drawView(reference, view, theme, fixtures());
         view.album = 5;
-        drawView(frame, view, theme);
+        drawView(frame, view, theme, fixtures());
         const bool whiteTitle = theme == Theme::Retro;
         TEST_ASSERT_TRUE(hasPixel(30, 455, width-60, 74, whiteTitle));
         TEST_ASSERT_TRUE(hasPixel(30, 455, width-60, 74, !whiteTitle));

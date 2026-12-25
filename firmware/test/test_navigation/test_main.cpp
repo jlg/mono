@@ -1,4 +1,5 @@
 #include "application.h"
+#include "fixtures.h"
 #include <cstring>
 #include <initializer_list>
 #include <unity.h>
@@ -11,6 +12,8 @@ void tearDown() {}
 
 void test_navigation_window_and_scroll_limits() {
     Navigation nav;
+    constexpr int weatherCount = 10, agendaCount = 8;
+    nav.setRows(weatherCount, agendaCount);
     nav.press(B::Power, 0, nav.view());
     nav.press(B::Down, 999, nav.view());
     nav.press(B::Up, 1998, nav.view());
@@ -29,6 +32,7 @@ void test_navigation_window_and_scroll_limits() {
 
 void test_sleep_wake_and_idle_reset() {
     Navigation nav;
+    nav.setRows(10, 8);
     nav.press(B::Power, 100, nav.view());
     nav.press(B::Down, 1100, nav.view());
     nav.tick(601099);
@@ -73,6 +77,22 @@ void test_visible_album_and_morning_reset() {
     TEST_ASSERT_EQUAL(1, nav.view().album);
     nav.tick(1200700);
     TEST_ASSERT_TRUE(nav.view().asleep);
+}
+
+void test_fixture_rows_and_clock() {
+    const auto& data = fixtures();
+    TEST_ASSERT_EQUAL_STRING("09:00", data.time.c_str());
+    TEST_ASSERT_NOT_NULL(data.upcoming());
+    TEST_ASSERT_EQUAL_STRING("Studio meeting", data.upcoming()->title.c_str());
+    Application app;
+    for (auto count : {data.hourly.count(), data.agenda.count()}) {
+        const auto now = app.view().screen == S::Today ? 0 : 2000;
+        app.update(now, B::Power);
+        for (int i = 0; i < count; ++i) app.update(now + 1000 + i, B::Down);
+        TEST_ASSERT_EQUAL(count - rows, app.view().offset);
+    }
+    app.update(6000000);
+    TEST_ASSERT_EQUAL_STRING("09:00", data.time.c_str());
 }
 
 void test_frame_lifetime() {
@@ -148,6 +168,7 @@ void test_spike_sequences_during_refresh() {
 
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_fixture_rows_and_clock);
     RUN_TEST(test_frame_lifetime);
     RUN_TEST(test_spike_sequences_during_refresh);
     RUN_TEST(test_navigation_window_and_scroll_limits);

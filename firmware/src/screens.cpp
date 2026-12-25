@@ -17,26 +17,6 @@ constexpr int content = right - 24;
 constexpr int action = width / 4;
 
 enum class Icon { Sun, Cloud, Rain, Drop, Sunset, Moon, Shuffle };
-struct Hour { const char* time; Icon icon; const char* temperature; const char* rain; };
-constexpr Hour forecast[] = {
-    {"09:00", Icon::Sun, "16°", "0%"},
-    {"10:00", Icon::Sun, "17°", "0%"},
-    {"11:00", Icon::Cloud, "18°", "10%"},
-    {"12:00", Icon::Cloud, "19°", "20%"},
-    {"13:00", Icon::Rain, "19°", "60%"},
-    {"14:00", Icon::Rain, "18°", "50%"},
-    {"15:00", Icon::Cloud, "18°", "20%"},
-    {"16:00", Icon::Sun, "17°", "0%"},
-    {"17:00", Icon::Sun, "16°", "0%"},
-    {"18:00", Icon::Moon, "14°", "0%"},
-};
-struct Event { const char* time; const char* title; };
-constexpr Event events[] = {
-    {"All day", "Book fair"}, {"09:00", "Studio meeting"}, {"10:30", "Coffee with Ana"},
-    {"11:15", "Reunião de planeamento em São João da Madeira"},
-    {"12:30", "Lunch"}, {"14:00", "Workshop"}, {"16:00", "Piano lesson"}, {"18:30", "Dinner"},
-};
-constexpr int active = 1;
 struct Album { const char* title; const char* artist; const char* track; };
 constexpr Album albums[] = {
     {"Low Tide", "Clara Vale", "Harbour Lights"}, {"Night Bus", "North Loop", "Last Stop"},
@@ -44,7 +24,6 @@ constexpr Album albums[] = {
     {"Água e Luz", "Inês Silva", "Coração"},
     {"Daybreak", "Nuno Luz", "The First Train Across the River at Dawn"},
 };
-static_assert(std::size(forecast) == weatherCount && std::size(events) == agendaCount);
 static_assert(std::size(albums) == albumCount);
 
 enum Font : FontId { Small, Body, Title, Clock };
@@ -106,7 +85,7 @@ public:
         target.setFont(Clock, retro ? fonts::retroClock : fonts::swissClock);
     }
 
-    void paint(const View& view, const Cache* data);
+    void paint(const View& view, const Cache& data);
 
 private:
     DisplayTarget target;
@@ -147,9 +126,8 @@ private:
     }
 
     void header(const char* title, bool asleep);
-    void today();
     void dashboard(const Cache& data);
-    void list(const View& view, const Cache* data);
+    void list(const View& view, const Cache& data);
     void music(int suggestions);
     void playing(const Album& album, bool paused);
 };
@@ -206,84 +184,43 @@ void ScreenPainter::dashboard(const Cache& data) {
     text(box(right-136, 705, 136, 64), d.sunset.time().c_str(), Body, Align::Right);
 }
 
-void ScreenPainter::today() {
-    text(box(0, 83, width, 184), forecast[0].time, Clock, Align::Center);
-    rule(270);
-    text(box(26, 282, 120, 52), "NOW", Body);
-    text(box(146, 282, right-146, 52), "09:00 - 10:00", Body, Align::Right);
-    if (retro) fill(box(24, 340, content, 66));
-    text(box(retro ? 32 : 24, 340, content-16, 66), events[active].title, Title, Align::Left, retro);
-    text(box(26, 410, width-52, 48), "São João", Body);
-    rule(473);
-    icon(forecast[0].icon, 98, 582, 140);
-    text(box(206, 486, right-206, 70), forecast[0].temperature, Title);
-    text(box(206, 554, right-206, 55), "Lisbon", Body);
-    text(box(206, 611, right-206, 55), "12° / 19°", Body);
-    rule(687);
-    icon(Icon::Drop, 48, 737, 52);
-    text(box(92, 705, 150, 64), "60%", Body);
-    icon(Icon::Sunset, right-184, 747, 80);
-    text(box(right-136, 705, 136, 64), "18:12", Body, Align::Right);
-}
-
-void ScreenPainter::list(const View& view, const Cache* data) {
+void ScreenPainter::list(const View& view, const Cache& data) {
     const bool weather = view.screen == Screen::Weather;
-    const Page* page = data ? (weather ? &data->hourly : &data->agenda) : nullptr;
-    const int count = page ? page->count() : (weather ? weatherCount : agendaCount);
-    if (page) {
-        const char* status = page->status == Status::Unavailable ? "Unavailable" :
-                             page->status == Status::Stale ? "Stale" :
-                             weather ? "Hourly" : page->date.c_str();
-        text(box(26, 102, content-190, 48), status, Small);
-        if (!count && page->status != Status::Unavailable)
-            text(box(26, 200, width-52, 64), weather ? "No forecast" : "No events today", Body);
-        if (count) {
-            auto position = std::to_string(view.offset+1) + " / " + std::to_string(count);
-            text(box(right-184, 102, 184, 48), position.c_str(), Small, Align::Right);
-        }
-    } else {
-        text(box(26, 102, content-190, 48), weather ? "Lisbon" : "Thu 24 Dec", Small);
-        for (int i = 0; i < count; ++i)
-            fill(box(right-18*(count-i), 126, 12, i >= view.offset && i < view.offset+rows ? 10 : 2));
+    const auto& page = weather ? data.hourly : data.agenda;
+    const int count = page.count();
+    const char* status = page.status == Status::Unavailable ? "Unavailable" :
+                         page.status == Status::Stale ? "Stale" :
+                         weather ? "Hourly" : page.date.c_str();
+    text(box(26, 102, content-190, 48), status, Small);
+    if (!count && page.status != Status::Unavailable)
+        text(box(26, 200, width-52, 64), weather ? "No forecast" : "No events today", Body);
+    if (count) {
+        auto position = std::to_string(view.offset+1) + " / " + std::to_string(count);
+        text(box(right-184, 102, 184, 48), position.c_str(), Small, Align::Right);
     }
     for (int i = 0; i < rows && view.offset+i < count; ++i) {
         const int index = view.offset + i;
         const int y = 166 + 120*i;
         rule(y);
         if (weather) {
-            std::string time, temp, rain;
-            Hour hour;
-            if (page) {
-                const auto& item = page->hours[index];
-                time = item.time.time();
-                temp = std::to_string(item.temp)+"°";
-                rain = std::to_string(item.rain)+"%";
-                hour = {time.c_str(), weatherIcon(item.condition), temp.c_str(), rain.c_str()};
-            } else hour = forecast[index];
-            text(box(26, y+6, 126, 114), hour.time, Body);
-            icon(hour.icon, 184, y+62, 68);
-            text(box(222, y+6, right-340, 114), hour.temperature, Body, Align::Right);
-            text(box(right-112, y+6, 112, 114), hour.rain, Small, Align::Right);
+            const auto& hour = page.hours[index];
+            auto temperature = std::to_string(hour.temp) + "°";
+            auto rain = std::to_string(hour.rain) + "%";
+            text(box(26, y+6, 126, 114), hour.time.time().c_str(), Body);
+            icon(weatherIcon(hour.condition), 184, y+62, 68);
+            text(box(222, y+6, right-340, 114), temperature.c_str(), Body, Align::Right);
+            text(box(right-112, y+6, 112, 114), rain.c_str(), Small, Align::Right);
         } else {
-            Event event;
-            std::string time;
-            bool now = false;
-            if (!page) {
-                event = events[index];
-                now = index == active;
-            } else if (size_t(index) < page->allDay.size()) {
-                event = {"All day", page->allDay[index].c_str()};
-            } else {
-                const auto& item = page->events[index-page->allDay.size()];
-                time = item.start.time();
-                event = {time.c_str(), item.title.c_str()};
-                now = item.active(data->instant);
-            }
+            const auto allDay = page.allDay.size();
+            const auto* event = size_t(index) < allDay ? nullptr : &page.events[index-allDay];
+            const auto time = event ? event->start.time() : "All day";
+            const auto& title = event ? event->title : page.allDay[index];
+            const bool now = event && event->active(data.instant);
             if (now && retro) fill(box(24, y, content, 120));
             if (now && !retro) fill(box(24, y+16, 7, 88));
-            text(box(42, y+5, 120, now ? 68 : 114), event.time, Small, Align::Left, now && retro);
+            text(box(42, y+5, 120, now ? 68 : 114), time.c_str(), Small, Align::Left, now && retro);
             if (now) text(box(42, y+61, 110, 42), "NOW", Small, Align::Left, retro);
-            text(box(168, y+6, right-178, 112), event.title, Body, Align::Left, now && retro, 2);
+            text(box(168, y+6, right-178, 112), title.c_str(), Body, Align::Left, now && retro, 2);
         }
     }
     rule(766);
@@ -338,16 +275,11 @@ void ScreenPainter::playing(const Album& album, bool paused) {
     text(box(3*action, 700, action-12, 82), "Albums", Small, Align::Center);
 }
 
-void ScreenPainter::paint(const View& view, const Cache* data) {
-    constexpr const char* titles[] = {"Thu 24 Dec", "Weather", "Agenda", "Music", "Now playing"};
-    if (data && view.screen == Screen::Today) {
-        header(data->date.empty() ? "Today" : data->date.c_str(), view.asleep);
-        dashboard(*data);
-        return;
-    }
+void ScreenPainter::paint(const View& view, const Cache& data) {
+    const char* titles[] = {data.date.empty() ? "Today" : data.date.c_str(), "Weather", "Agenda", "Music", "Now playing"};
     header(titles[static_cast<int>(view.screen)], view.asleep);
     switch (view.screen) {
-    case Screen::Today: today(); break;
+    case Screen::Today: dashboard(data); break;
     case Screen::Weather:
     case Screen::Agenda: list(view, data); break;
     case Screen::Music: music(view.suggestions); break;
@@ -356,7 +288,7 @@ void ScreenPainter::paint(const View& view, const Cache* data) {
 }
 }
 
-void drawView(uint8_t* frame, const View& view, Theme theme, const Cache* data) {
+void drawView(uint8_t* frame, const View& view, Theme theme, const Cache& data) {
     std::memset(frame, 0xff, frameBytes);
     ScreenPainter(frame, theme).paint(view, data);
 }

@@ -89,7 +89,8 @@ This desktop option leaves device settings unchanged. [Compare all ten renders](
 
 The local simulation starts at 09:00 and uses fixed 24-hour days.
 Time jumps advance inactivity and pending transfers. They never count as user input.
-Screen data stays fixed. The shuffle icon alternates between two synthetic album sets. No server or MPD connection is required.
+Standalone data stays fixed. Today shows the condition and temperature range.
+Agenda and Weather show the first visible row number and total count. The shuffle icon alternates between two synthetic album sets. No server or MPD connection is required.
 
 With a two-second delay, press Space, Up, Up about 150 ms apart. Music should appear after Weather, skipping the intermediate Today frame.
 Press F1 and wait for the moon. Space should remove it without leaving Music.

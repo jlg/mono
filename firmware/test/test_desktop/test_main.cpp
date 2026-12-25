@@ -1,3 +1,4 @@
+#include "fixtures.h"
 #include <cstdio>
 #include <cstdlib>
 #include "desktop/client.h"
@@ -11,7 +12,7 @@ using namespace mono;
 
 static SDL_Window* window;
 
-static bool showInitialView(SDL_Window* window, const View& view, Theme theme = Theme::Swiss, const Cache* data = nullptr) {
+static bool showInitialView(SDL_Window* window, const View& view, Theme theme = Theme::Swiss, const Cache& data = fixtures()) {
     static uint8_t frame[frameBytes];
     drawView(frame, view, theme, data);
     return presentFrame(window, frame);
@@ -36,7 +37,7 @@ static void key(SDL_Keycode code, bool repeat = false) {
     TEST_ASSERT_EQUAL_INT(1, SDL_PushEvent(&event));
 }
 
-static bool matches(const View& view, Theme theme = Theme::Swiss, const Cache* data = nullptr) {
+static bool matches(const View& view, Theme theme = Theme::Swiss, const Cache& data = fixtures()) {
     static uint8_t expected[frameBytes];
     drawView(expected, view, theme, data);
     auto* surface = SDL_GetWindowSurface(window);
@@ -68,8 +69,8 @@ void test_screen_readback() {
             view.asleep = true;
             view.album = 5;
             view.suggestions = 1;
-            TEST_ASSERT_TRUE(showInitialView(window, view, theme, &data));
-            TEST_ASSERT_TRUE(matches(view, theme, &data));
+            TEST_ASSERT_TRUE(showInitialView(window, view, theme, data));
+            TEST_ASSERT_TRUE(matches(view, theme, data));
         }
     }
 }
@@ -207,8 +208,8 @@ void test_fixture_session() {
         for (auto screen : {Screen::Today, Screen::Weather, Screen::Agenda}) {
             View view{screen};
             if (screen == Screen::Weather) view.offset = 19;
-            TEST_ASSERT_TRUE(showInitialView(window, view, theme, &sync.data));
-            TEST_ASSERT_TRUE(matches(view, theme, &sync.data));
+            TEST_ASSERT_TRUE(showInitialView(window, view, theme, sync.data));
+            TEST_ASSERT_TRUE(matches(view, theme, sync.data));
             TEST_ASSERT_FALSE(matches(View{screen}, theme));
         }
     }

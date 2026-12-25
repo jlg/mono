@@ -76,8 +76,8 @@ void test_authoritative_agenda() {
     empty.today.next = {};
     static uint8_t expected[frameBytes], actual[frameBytes];
     for (auto theme : {Theme::Swiss, Theme::Retro}) {
-        drawView(expected, {}, theme, &empty);
-        drawView(actual, {}, theme, &data);
+        drawView(expected, {}, theme, empty);
+        drawView(actual, {}, theme, data);
         TEST_ASSERT_EQUAL_MEMORY(expected, actual, frameBytes);
     }
     auto past = data.today.next;

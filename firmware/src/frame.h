@@ -15,7 +15,7 @@ void drawStartup(uint8_t* frame);
 struct View;
 struct Cache;
 enum class Theme { Swiss, Retro };
-void drawView(uint8_t* frame, const View& view, Theme theme = Theme::Swiss, const Cache* data = nullptr);
+void drawView(uint8_t* frame, const View& view, Theme theme, const Cache& data);
 
 inline bool isWhite(const uint8_t* frame, int x, int y) {
     return frame[(width - 1 - x) * stride + y / 8] & (0x80 >> (y % 8));

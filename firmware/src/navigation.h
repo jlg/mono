@@ -23,8 +23,6 @@ struct View {
 };
 
 constexpr int rows = 5;
-constexpr int weatherCount = 10;
-constexpr int agendaCount = 8;
 constexpr int albumCount = 6;
 
 class Navigation {
@@ -40,7 +38,7 @@ public:
 
 private:
     void go(Screen screen);
-    int forecastRows = weatherCount, eventRows = agendaCount;
+    int forecastRows = 0, eventRows = 0;
     Timing timing;
     View current;
     uint64_t lastInput = 0;

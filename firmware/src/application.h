@@ -8,7 +8,7 @@
 namespace mono {
 class Application {
 public:
-    explicit Application(Sync* sync = nullptr) : sync(sync) { nav.redraw(); }
+    explicit Application(Sync* sync = nullptr);
 
     // Use elapsed milliseconds from one monotonic clock, including time asleep.
     void update(uint64_t now, std::optional<Button> button = {}, bool manualRefresh = false);
@@ -24,6 +24,7 @@ private:
     Navigation nav;
     Refresh transfer;
     Sync* sync;
+    const Cache& data;
     uint64_t previous = 0;
 };
 }

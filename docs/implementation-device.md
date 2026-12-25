@@ -105,7 +105,10 @@ Follow the [development setup and image checks](development.md).
 | `native` | Headless tests with simulated time, power and network failures |
 | `xteink-x4-classic` | ESP32-S3 startup logo and button polling. Shared navigation on hardware awaits M9. |
 
-The [M2 simulator](development.md#interactive-simulator) runs the shared navigation logic with synthetic screens.
+The [simulator](development.md#interactive-simulator) renders the same cache format in standalone and connected modes.
+[Standalone fixtures](../firmware/src/fixtures.cpp) provide a fixed dashboard, agenda and forecast without a server.
+The application derives scroll limits from the active cache. Only connected sessions update it during navigation.
+Music still uses two fixed sets of synthetic albums.
 At exactly 1,000 ms, the default navigation window has closed.
 A wake press leaves that window closed. Now Playing occupies Music's position in the loop.
 During transfers, keep the visible actions separate from the requested screen.
