@@ -1,5 +1,6 @@
 #include "application.h"
 #include "frame.h"
+#include <fstream>
 #include <unity.h>
 
 using namespace mono;
@@ -281,6 +282,35 @@ void test_refresh_cancels_dashboard_and_accepts_empty_agenda() {
     TEST_ASSERT_EQUAL(1, fixture.posts);
 }
 
+void test_failed_post_marks_only_the_selected_provider_stale() {
+    for (bool calendar : {false, true}) {
+        Fixture fixture;
+        std::ifstream file("../protocol/v1/examples/dashboard.json");
+        fixture.dashboard.assign(std::istreambuf_iterator<char>(file), {});
+        TEST_ASSERT_NOT_EQUAL(std::string::npos, fixture.dashboard.find("stale"));
+        fixture.dashboard.replace(fixture.dashboard.find("stale"), 5, "fresh");
+        auto& body = calendar ? fixture.agenda : fixture.hourly;
+        body.replace(body.find("stale"), 5, "fresh");
+        fixture.accepted = {calendar ? 503 : 0, ""};
+        Sync sync(fixture);
+        Navigation nav;
+        fetch(sync, nav, 0);
+        nav.press(Button::Power, 0, {});
+        if (calendar) nav.press(Button::Power, 0, {});
+        fetch(sync, nav, 0);
+        const auto& detail = calendar ? sync.data.agenda : sync.data.hourly;
+        const auto& today = sync.data.today;
+        sync.poll(nav, 10, true);
+        TEST_ASSERT_TRUE(detail.status == Status::Fresh);
+        TEST_ASSERT_TRUE(today.calendar.status == Status::Fresh && today.weather.status == Status::Fresh);
+        sync.poll(nav, 11);
+        TEST_ASSERT_TRUE(detail.status == Status::Stale);
+        TEST_ASSERT_EQUAL(1, detail.count());
+        TEST_ASSERT_TRUE(today.calendar.status == (calendar ? Status::Stale : Status::Fresh));
+        TEST_ASSERT_TRUE(today.weather.status == (calendar ? Status::Fresh : Status::Stale));
+    }
+}
+
 void test_refresh_failure_and_timeout() {
     Fixture fixture;
     Sync sync(fixture);
@@ -346,6 +376,7 @@ int main() {
     UNITY_BEGIN();
     RUN_TEST(test_refresh_discards_previous_pages);
     RUN_TEST(test_refresh_cancels_dashboard_and_accepts_empty_agenda);
+    RUN_TEST(test_failed_post_marks_only_the_selected_provider_stale);
     RUN_TEST(test_refresh_failure_and_timeout);
     RUN_TEST(test_refresh_targets_visible_screen_and_stops_on_sleep);
     RUN_TEST(test_sleeping_resets);

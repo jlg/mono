@@ -217,8 +217,10 @@ Ignore repeat input for two seconds and while that provider is refreshing.
 Count accepted gestures as input. Keep separate timers for Agenda and Weather.
 
 Show the same arrow during the POST and subsequent reads. Cancel any older dashboard or matching detail request.
-Discard incomplete pages. After [acceptance](../protocol/v1/README.md#manual-provider-refresh), mark the matching local detail and summary stale if usable.
-Read the first page after one second. Wait two seconds before retrying, then four seconds between further attempts.
+Discard incomplete pages. When the POST completes or times out, mark the matching detail and summary stale if usable.
+For example, a failed Weather POST leaves fresh calendar data unchanged on Today.
+After [acceptance](../protocol/v1/README.md#manual-provider-refresh), read the first page after one second.
+Wait two seconds before retrying, then four seconds between further attempts.
 Skip stale continuations. Keep polling after navigation while awake. Sleep cancels the transfer and resets the polling schedule.
 
 Stop accelerated polling after 20 seconds, a transport error or an invalid snapshot. Preserve cached rows and resume normal retries.

@@ -62,8 +62,8 @@ void Sync::finish(uint64_t now, const Response& response) {
     if (detail.requesting) {
         detail.requesting = false;
         cached.fail();
+        (calendar ? data.today.calendar : data.today.weather).fail();
         if (response.status == 202 && response.body.empty()) {
-            (calendar ? data.today.calendar : data.today.weather).fail();
             detail.deadline = now + 20000;
             detail.due = now + 1000;
             detail.delay = 2000;
