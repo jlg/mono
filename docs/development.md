@@ -357,7 +357,9 @@ It builds the desktop tests and restores the simulator executable afterwards.
 
 The helper runs one session with fixtures and another with synthetic [provider responses](../server/testdata/).
 It also tests the OAuth callback over loopback with a simulated token exchange.
-Each client reads all 24 forecast hours and forces each provider independently. It then survives shutdown and two restarts.
+Each client reads all 24 forecast hours and forces each provider independently.
+Allow up to 20 seconds per refresh for retries while the provider finishes.
+The client then survives shutdown and two restarts.
 The provider session fails the second calendar page while weather stays fresh.
 Check stale data, partial recovery, a successful empty calendar, rejected credentials and missing trust.
 A stalled loopback listener tests navigation and sleep cancellation. No provider accounts or hardware are involved.

@@ -188,6 +188,19 @@ static void fetch(Sync& sync, Navigation& nav, uint64_t now, bool refresh = fals
     TEST_ASSERT_FALSE(sync.busy());
 }
 
+static void waitForRefresh(Sync& sync, Navigation& nav, uint64_t& now) {
+    // Skip to the first read, then let Sync schedule retries in real time.
+    const auto firstRead = now + 1000;
+    const auto start = SDL_GetTicks64();
+    while (nav.view().refreshing) {
+        const auto elapsed = SDL_GetTicks64() - start;
+        TEST_ASSERT_TRUE_MESSAGE(elapsed < 20000, "Timed out waiting for provider refresh");
+        now = firstRead + elapsed;
+        sync.poll(nav, now);
+        SDL_Delay(2);
+    }
+}
+
 void test_fixture_session() {
     const auto port = std::atoi(std::getenv("MONO_TEST_PORT"));
     const auto* cert = std::getenv("MONO_TEST_CERT");
@@ -202,21 +215,22 @@ void test_fixture_session() {
     nav.press(Button::Power, 100, {});
     fetch(sync, nav, 100);
     TEST_ASSERT_EQUAL_INT(24, sync.data.hourly.count());
-    fetch(sync, nav, 110, true);
+    uint64_t now = 110;
+    fetch(sync, nav, now, true);
     TEST_ASSERT_TRUE(nav.view().refreshing && sync.data.hourly.status == Status::Stale);
     TEST_ASSERT_TRUE(sync.data.today.calendar.status == Status::Fresh);
     TEST_ASSERT_EQUAL_INT(24, sync.data.hourly.count());
-    fetch(sync, nav, 1110);
-    TEST_ASSERT_TRUE(!nav.view().refreshing && sync.data.hourly.status == Status::Fresh);
-    fetch(sync, nav, 1110); // Refresh the daily summary from the local cache.
-    nav.press(Button::Power, 1200, {});
-    fetch(sync, nav, 1200);
-    fetch(sync, nav, 1210, true);
+    waitForRefresh(sync, nav, now);
+    TEST_ASSERT_TRUE(sync.data.hourly.status == Status::Fresh);
+    fetch(sync, nav, now); // Refresh the daily summary from the local cache.
+    nav.press(Button::Power, now, {});
+    fetch(sync, nav, now);
+    fetch(sync, nav, now, true);
     TEST_ASSERT_TRUE(nav.view().refreshing && sync.data.agenda.status == Status::Stale);
     TEST_ASSERT_TRUE(sync.data.today.weather.status == Status::Fresh);
-    fetch(sync, nav, 2210);
-    TEST_ASSERT_TRUE(!nav.view().refreshing && sync.data.agenda.status == Status::Fresh);
-    fetch(sync, nav, 2210);
+    waitForRefresh(sync, nav, now);
+    TEST_ASSERT_TRUE(sync.data.agenda.status == Status::Fresh);
+    fetch(sync, nav, now);
     TEST_ASSERT_EQUAL_INT(4, sync.data.agenda.count());
     for (auto theme : {Theme::Swiss, Theme::Retro}) {
         for (auto screen : {Screen::Today, Screen::Weather, Screen::Agenda}) {
@@ -229,8 +243,9 @@ void test_fixture_session() {
     }
 
     phase("offline");
-    fetch(sync, nav, 64000);
-    fetch(sync, nav, 64000);
+    now += 60000;
+    fetch(sync, nav, now);
+    fetch(sync, nav, now);
     TEST_ASSERT_TRUE(sync.data.today.calendar.status == Status::Stale);
     TEST_ASSERT_TRUE(sync.data.today.weather.status == Status::Stale);
     TEST_ASSERT_TRUE(sync.data.hourly.status == Status::Stale);
@@ -240,14 +255,16 @@ void test_fixture_session() {
     TEST_ASSERT_TRUE(sync.data.agenda.status == Status::Stale);
     TEST_ASSERT_EQUAL_INT(4, sync.data.agenda.count());
     phase("partial");
-    fetch(sync, nav, 75000);
-    fetch(sync, nav, 75000);
+    now += 11000;
+    fetch(sync, nav, now);
+    fetch(sync, nav, now);
     TEST_ASSERT_TRUE(sync.data.today.calendar.status == Status::Stale);
     TEST_ASSERT_TRUE(sync.data.today.weather.status == Status::Fresh);
     TEST_ASSERT_EQUAL_INT(4, sync.data.agenda.count());
     phase("empty");
-    fetch(sync, nav, 86000);
-    fetch(sync, nav, 86000);
+    now += 11000;
+    fetch(sync, nav, now);
+    fetch(sync, nav, now);
     TEST_ASSERT_TRUE(sync.data.today.calendar.status == Status::Fresh);
     TEST_ASSERT_TRUE(sync.data.agenda.status == Status::Fresh);
     TEST_ASSERT_EQUAL_INT(0, sync.data.agenda.count());
