@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -72,8 +73,8 @@ func newServer(key string, now func() time.Time) *server {
 	mux.HandleFunc("GET "+dashboardPath, withoutQuery(s.serveDashboard))
 	mux.HandleFunc("GET "+agendaPath, s.serveDetail(agendaLimit))
 	mux.HandleFunc("GET "+hourlyPath, s.serveDetail(hourlyLimit))
-	mux.HandleFunc("POST "+calendarRefreshPath, serveRefresh(s, &s.calendar))
-	mux.HandleFunc("POST "+weatherRefreshPath, serveRefresh(s, &s.weather))
+	mux.HandleFunc("POST "+calendarRefreshPath, serveRefresh(s, &s.calendar, agendaPath))
+	mux.HandleFunc("POST "+weatherRefreshPath, serveRefresh(s, &s.weather, hourlyPath))
 	mux.HandleFunc("GET "+configPath, withoutQuery(s.serveConfig))
 	mux.HandleFunc("POST "+ackPath, s.serveAck)
 	mux.HandleFunc("/", badRequest)
@@ -194,7 +195,7 @@ func (s *server) serveDetail(limit int) http.HandlerFunc {
 	}
 }
 
-func serveRefresh[T any](s *server, c *cache[T]) http.HandlerFunc {
+func serveRefresh[T any](s *server, c *cache[T], detailPath string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var b [1]byte
 		if n, err := io.ReadFull(r.Body, b[:]); r.URL.RawQuery != "" || n != 0 || err != io.EOF {
@@ -205,6 +206,10 @@ func serveRefresh[T any](s *server, c *cache[T]) http.HandlerFunc {
 		// Coalesce requests until the worker publishes. Local fixtures run on the next read.
 		if !c.pending {
 			c.pending = true
+			// Stored pages already encode the provider's previous freshness.
+			s.snapshots = slices.DeleteFunc(s.snapshots, func(snap snapshot) bool {
+				return snap.path == detailPath
+			})
 			if c.fixture == nil {
 				c.wake <- struct{}{}
 			}

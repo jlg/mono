@@ -289,6 +289,40 @@ func TestSnapshots(t *testing.T) {
 	request(t, s, agendaPath+"?cursor=x&cursor=y", "", 400)
 }
 
+func TestRefreshExpiresOnlySelectedSnapshots(t *testing.T) {
+	for _, tc := range []struct{ refresh, detail, other string }{
+		{calendarRefreshPath, agendaPath, hourlyPath},
+		{weatherRefreshPath, hourlyPath, agendaPath},
+	} {
+		t.Run(tc.refresh, func(t *testing.T) {
+			s, now := setup(t)
+			s.calendar.record(*now, forDay(*now, strings.Fields("A B C D E F G H I"), nil), nil)
+			continuation := func(path, status string) string {
+				t.Helper()
+				w := request(t, s, path, "", 200)
+				var p struct {
+					freshness
+					Cursor string `json:"nextCursor"`
+				}
+				if json.Unmarshal(w.Body.Bytes(), &p) != nil || p.Status != status || p.Cursor == "" {
+					t.Fatalf("expected a paginated %s response from %s", status, path)
+				}
+				return path + "?cursor=" + p.Cursor
+			}
+			first := continuation(tc.detail, "fresh")
+			other := continuation(tc.other, "fresh")
+			second := continuation(tc.detail, "fresh")
+			// Leave the refresh pending until both readers have retried.
+			s.calendar.fixture, s.weather.fixture = nil, nil
+			request(t, s, tc.refresh, "", 202)
+			request(t, s, first, "", 410)
+			request(t, s, second, "", 410)
+			request(t, s, other, "", 200)
+			request(t, s, continuation(tc.detail, "stale"), "", 200)
+		})
+	}
+}
+
 func TestHourly(t *testing.T) {
 	s, now := setup(t)
 	*now = time.Date(2026, 10, 25, 0, 55, 0, 0, now.Location())

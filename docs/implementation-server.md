@@ -37,6 +37,7 @@ For example, a calendar timeout leaves yesterday’s events unavailable and toda
 
 Follow [ADR 0011](adrs/0011-screen-provider-refresh.md) and the [refresh endpoints](../protocol/v1/README.md#manual-provider-refresh).
 Mark the selected cache pending and wake its worker before returning 202. Combine requests while pending.
+Expire that provider’s existing snapshots under the same lock when it becomes pending.
 Ignore a scheduled result if a manual request arrived during that attempt. Run the requested fetch next.
 Clear pending when that attempt finishes. A failure keeps same-day data stale until recovery.
 Schedule the next refresh from the new attempt. Local fixtures regenerate on the next read.

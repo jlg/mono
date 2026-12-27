@@ -99,6 +99,8 @@ Combine overlapping manual requests for the same provider. A scheduled attempt a
 While pending, new reads return `stale` with the last usable data or `unavailable` without it.
 Only a successful provider check can restore `fresh`. A fast check may finish before the first read.
 
+When a provider becomes pending, the server expires its existing cursors for all readers.
+For example, a calendar refresh makes older agenda cursors return HTTP 410. Weather cursors remain valid.
 Discard older requests and cursors for that provider. After acceptance, read the corresponding detail endpoint from page one.
 For example, `GET /api/v1/calendar/today` may return a [stale page](examples/agenda.stale.json).
 Retry without its cursor. Accept a complete [fresh agenda](examples/agenda.json), including a [successful empty result](examples/agenda.empty.json).
