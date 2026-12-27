@@ -20,6 +20,8 @@ Check the original number syntax during decoding. JSON Schema alone cannot enfor
 | GET /dashboard | 200 | [dashboard](examples/dashboard.json) | 2048 |
 | GET /calendar/today | 200 | [agenda](examples/agenda.json) | 4096 |
 | GET /weather/hourly | 200 | [hourly](examples/hourly.json) | 2048 |
+| POST /calendar/refresh | 202 | [Calendar refresh](#manual-provider-refresh) | 0 request, 0 response |
+| POST /weather/refresh | 202 | [Weather refresh](#manual-provider-refresh) | 0 request, 0 response |
 | GET /device/config | 200 or 304 | [settings](examples/settings.json) | 1024 or 0 |
 | POST /device/config/ack | 204 | [ack](examples/ack.json) request | 128 request, 0 response |
 | Any failure | See below | [error](examples/error.unauthorized.json) | 256 |
@@ -45,7 +47,7 @@ If-None-Match: "7"
 Return the desired settings with a strong ETag containing the quoted revision.
 A matching tag returns 304 with the same ETag and no body.
 Only send a tag for a saved, usable configuration.
-Sync after pairing, on cold startup and on manual refresh. Keep settings across ordinary wakes and morning resets.
+Sync after pairing, on cold startup and on explicit settings sync. Keep settings across ordinary wakes and morning resets.
 
 Validate the complete revision before saving settings and ETag together.
 Check that MPD resolves locally and restrict connections to LAN destinations.
@@ -66,7 +68,7 @@ Schedule morning resets by local date. The [calendar spike](../../docs/spikes/ca
 Return HTTP 200 for individual provider outages. Treat calendar and weather independently.
 
 - `fresh` means a successful, unexpired result. `updatedAt` records the last successful refresh.
-- `stale` preserves that timestamp and usable data after expiry or refresh failure. Mark cached information visibly.
+- `stale` preserves that timestamp and usable data during manual refresh, after expiry or after failure. Mark cached information visibly.
 - `unavailable` means no usable result for the requested period. Omit timestamps and payload fields for that source.
   Preserve usable device data as stale. Never infer a free day from a [failure](examples/dashboard.partial.json).
 
@@ -78,6 +80,32 @@ Keep all-day titles separate. Cap titles at 96 Unicode code points. Omit descrip
 
 Use whole degrees Celsius and integer rain percentages. Map unsupported conditions to `unknown`.
 Daily weather covers the dashboard's local date. Sort hourly forecasts by instant.
+
+## Manual provider refresh
+
+Send an authenticated POST with no query parameters and an empty body.
+Use `/calendar/refresh` for Agenda and `/weather/refresh` for Weather. Keep settings sync separate.
+
+```http
+POST /api/v1/calendar/refresh HTTP/1.1
+Host: mono.local
+Authorization: Bearer synthetic-example
+Content-Length: 0
+
+```
+
+Return `202 Accepted` with an empty body after marking only that provider pending.
+Combine overlapping manual requests for the same provider. A scheduled attempt already running cannot satisfy the request.
+While pending, new reads return `stale` with the last usable data or `unavailable` without it.
+Only a successful provider check can restore `fresh`. A fast check may finish before the first read.
+
+When a provider becomes pending, the server expires its existing cursors for all readers.
+For example, a calendar refresh makes older agenda cursors return HTTP 410. Weather cursors remain valid.
+Discard older requests and cursors for that provider. After acceptance, read the corresponding detail endpoint from page one.
+For example, `GET /api/v1/calendar/today` may return a [stale page](examples/agenda.stale.json).
+Retry without its cursor. Accept a complete [fresh agenda](examples/agenda.json), including a [successful empty result](examples/agenda.empty.json).
+The forecast uses `GET /api/v1/weather/hourly` with the same rules.
+Validate every page before replacing cached rows. Values and `updatedAt` may remain unchanged after success.
 
 ## Pagination
 

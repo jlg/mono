@@ -51,15 +51,13 @@ void Navigation::press(Button button, uint64_t now, const View& visible) {
     }
     if (current.asleep) {
         if (button == Button::Power) {
-            idleReset = false;
-            lastInput = now;
+            noteInput(now);
             current.asleep = false;
             ++current.revision;
         }
         return;
     }
-    idleReset = false;
-    lastInput = now;
+    noteInput(now);
     const bool arrow = button == Button::Up || button == Button::Down;
     if (button == Button::Power || (arrow && now < navigateUntil)) {
         const int index = static_cast<int>(std::min(current.screen, Screen::Music));

@@ -192,11 +192,14 @@ The [desktop client](development.md#connect-the-simulator) polls libcurl without
 Use one verified loopback connection at a time. Limit each request to four seconds.
 Read the dashboard every minute while awake. Refresh visible details every minute.
 Retry failed or stale reads after ten seconds. Sleep cancels the active transfer. Wake requests fresh data.
-The R key currently rereads the local API. Settings and pairing remain outside this simulation.
-The [manual refresh follow-up](roadmap.md#manual-provider-refresh) covers forced provider updates, stale markers and vigorous shaking.
+Settings and pairing remain outside this simulation.
 
 Cache validated responses in memory for the session. Preserve each usable source independently during failures.
-Show stale labels on cached information. Show unavailable when a source has no usable data.
+Show a 48 × 48 X-eyed face beside “Stale” on Agenda and Weather.
+On Today, mark each stale section separately. For example, a calendar outage leaves fresh weather unmarked.
+Show unavailable when a source has no usable data.
+The [enlarged preview](design/stale.png) shows Swiss on the left and Retro on the right.
+
 Advance server time locally using the supplied offset transition. Recalculate the next 06:00 reset in local time.
 A sleeping reset advances cached time and expires old data before drawing Today. It makes no requests.
 A successful response anchors the simulated clock to server time again.
@@ -206,5 +209,21 @@ An empty or exhausted agenda means no remaining appointments. Never restore an o
 Remove each forecast hour when it ends. Keep the previous first hour visible when possible.
 For example, after one hour expires, the row at offset eight moves to seven. Show the page starting at four.
 Redraw only when visible data changes. Repeated stale responses leave the display alone.
+
+### Manual provider refresh
+
+Use the [screen-specific action](design.md#manual-refresh) only when the visible screen matches the requested screen.
+Ignore repeat input for two seconds and while that provider is refreshing.
+Count accepted gestures as input. Keep separate timers for Agenda and Weather.
+
+Show the same arrow during the POST and subsequent reads. Cancel any older dashboard or matching detail request.
+Discard incomplete pages. When the POST completes or times out, mark the matching detail and summary stale if usable.
+For example, a failed Weather POST leaves fresh calendar data unchanged on Today.
+After [acceptance](../protocol/v1/README.md#manual-provider-refresh), read the first page after one second.
+Wait two seconds before retrying, then four seconds between further attempts.
+Skip stale continuations. Keep polling after navigation while awake. Sleep cancels the transfer and resets the polling schedule.
+
+Stop accelerated polling after 20 seconds, a transport error or an invalid snapshot. Preserve cached rows and resume normal retries.
+On success, replace the complete detail and reread the cached dashboard. Only the selected provider receives a forced request.
 
 The [integration check](development.md#integration-check) verifies recovery with synthetic providers and a stalled connection.

@@ -1,5 +1,6 @@
-#include "sync.h"
+#include "application.h"
 #include "frame.h"
+#include <fstream>
 #include <unity.h>
 
 using namespace mono;
@@ -26,16 +27,29 @@ struct Fixture : Transport {
         {"time":"2026-03-29T02:00:00+01:00","temp":12,"condition":"rain","rain":70}]})";
     Source source{};
     int requests = 0;
-    bool start(Source next, const std::string&) override {
+    int posts = 0, cancellations = 0;
+    bool posting = false;
+    Response accepted{202, ""};
+    std::string cursor;
+    bool requestRefresh(Source target) override {
+        ++posts;
+        posting = true;
+        source = target;
+        return true;
+    }
+    bool start(Source next, const std::string& page) override {
+        cursor = page;
+        posting = false;
         ++requests;
         source = next;
         return true;
     }
     bool poll(Response& response) override {
-        response = {200, source == Source::Dashboard ? dashboard : source == Source::Agenda ? agenda : hourly};
+        if (posting) response = accepted;
+        else response = {200, source == Source::Dashboard ? dashboard : source == Source::Agenda ? agenda : hourly};
         return true;
     }
-    void cancel() override {}
+    void cancel() override { ++cancellations; }
 };
 
 void test_sleeping_resets() {
@@ -188,8 +202,183 @@ void test_unchanged_agenda() {
     TEST_ASSERT_GREATER_THAN(revision, nav.view().revision);
 }
 
+void test_refresh_discards_previous_pages() {
+    Fixture fixture;
+    Sync sync(fixture);
+    Navigation nav;
+    fixture.dashboard.replace(fixture.dashboard.find("stale"), 5, "fresh");
+    fetch(sync, nav, 0);
+    nav.press(Button::Power, 0, {});
+    nav.press(Button::Power, 0, {});
+    fixture.agenda.replace(fixture.agenda.find("stale"), 5, "fresh");
+    fixture.agenda.insert(fixture.agenda.find(']'), R"(,"B","C","D","E","F")");
+    fetch(sync, nav, 0);
+    nav.press(Button::Down, 1100, {});
+    TEST_ASSERT_EQUAL(4, nav.view().offset);
+
+    fetch(sync, nav, 60000); // Dashboard.
+    fixture.agenda.insert(1, R"("nextCursor":"old",)");
+    sync.poll(nav, 60000);
+    sync.poll(nav, 60000);
+    TEST_ASSERT_EQUAL_STRING("old", fixture.cursor.c_str());
+    sync.poll(nav, 60001, true);
+    TEST_ASSERT_EQUAL(1, fixture.cancellations);
+    TEST_ASSERT_TRUE(fixture.posting && fixture.source == Source::Agenda);
+    TEST_ASSERT_TRUE(nav.view().refreshing);
+    TEST_ASSERT_TRUE(sync.data.agenda.status == Status::Fresh);
+    auto revision = nav.view().revision;
+    sync.poll(nav, 60002, true); // Accepted, no extra redraw.
+    TEST_ASSERT_EQUAL(1, fixture.posts);
+    TEST_ASSERT_EQUAL(revision, nav.view().revision);
+    TEST_ASSERT_TRUE(sync.data.agenda.status == Status::Stale);
+
+    fixture.agenda.replace(fixture.agenda.find("fresh"), 5, "stale");
+    fetch(sync, nav, 61002);
+    TEST_ASSERT_TRUE(fixture.cursor.empty());
+    TEST_ASSERT_EQUAL(revision, nav.view().revision);
+    TEST_ASSERT_EQUAL(4, nav.view().offset);
+    TEST_ASSERT_EQUAL(6, sync.data.agenda.count());
+
+    fixture.agenda.replace(fixture.agenda.find("stale"), 5, "fresh");
+    fixture.agenda.replace(fixture.agenda.find("old"), 3, "new");
+    sync.poll(nav, 63002);
+    sync.poll(nav, 63002);
+    TEST_ASSERT_TRUE(sync.busy() && nav.view().refreshing);
+    TEST_ASSERT_EQUAL_STRING("new", fixture.cursor.c_str());
+    TEST_ASSERT_EQUAL(6, sync.data.agenda.count());
+    fixture.agenda = R"({"status":"fresh","updatedAt":"2026-03-29T01:05:00Z",
+        "date":"2026-03-29","allDay":["G"],"events":[]})";
+    sync.poll(nav, 63003);
+    TEST_ASSERT_FALSE(nav.view().refreshing);
+    TEST_ASSERT_EQUAL(7, sync.data.agenda.count());
+    TEST_ASSERT_EQUAL(4, nav.view().offset);
+    TEST_ASSERT_TRUE(sync.data.agenda.status == Status::Fresh);
+}
+
+void test_refresh_cancels_dashboard_and_accepts_empty_agenda() {
+    Fixture fixture;
+    Sync sync(fixture);
+    Navigation nav;
+    fetch(sync, nav, 0);
+    nav.press(Button::Power, 0, {});
+    nav.press(Button::Power, 0, {});
+    fetch(sync, nav, 0);
+    sync.poll(nav, 10000);
+    TEST_ASSERT_TRUE(fixture.source == Source::Dashboard);
+    sync.poll(nav, 10001, true);
+    TEST_ASSERT_EQUAL(1, fixture.cancellations);
+    sync.poll(nav, 10002);
+    fetch(sync, nav, 10003); // Only a new dashboard read is eligible.
+    TEST_ASSERT_TRUE(nav.view().refreshing);
+    TEST_ASSERT_EQUAL(1, sync.data.agenda.count());
+    fixture.agenda = R"({"status":"fresh","updatedAt":"2026-03-29T01:05:00Z",
+        "date":"2026-03-29","allDay":[],"events":[]})";
+    fetch(sync, nav, 11002);
+    TEST_ASSERT_FALSE(nav.view().refreshing);
+    TEST_ASSERT_EQUAL(0, sync.data.agenda.count());
+    TEST_ASSERT_NULL(sync.data.upcoming());
+    nav.press(Button::Power, 11003, {});
+    sync.poll(nav, 11003, true);
+    TEST_ASSERT_EQUAL(1, fixture.posts);
+}
+
+void test_failed_post_marks_only_the_selected_provider_stale() {
+    for (bool calendar : {false, true}) {
+        Fixture fixture;
+        std::ifstream file("../protocol/v1/examples/dashboard.json");
+        fixture.dashboard.assign(std::istreambuf_iterator<char>(file), {});
+        TEST_ASSERT_NOT_EQUAL(std::string::npos, fixture.dashboard.find("stale"));
+        fixture.dashboard.replace(fixture.dashboard.find("stale"), 5, "fresh");
+        auto& body = calendar ? fixture.agenda : fixture.hourly;
+        body.replace(body.find("stale"), 5, "fresh");
+        fixture.accepted = {calendar ? 503 : 0, ""};
+        Sync sync(fixture);
+        Navigation nav;
+        fetch(sync, nav, 0);
+        nav.press(Button::Power, 0, {});
+        if (calendar) nav.press(Button::Power, 0, {});
+        fetch(sync, nav, 0);
+        const auto& detail = calendar ? sync.data.agenda : sync.data.hourly;
+        const auto& today = sync.data.today;
+        sync.poll(nav, 10, true);
+        TEST_ASSERT_TRUE(detail.status == Status::Fresh);
+        TEST_ASSERT_TRUE(today.calendar.status == Status::Fresh && today.weather.status == Status::Fresh);
+        sync.poll(nav, 11);
+        TEST_ASSERT_TRUE(detail.status == Status::Stale);
+        TEST_ASSERT_EQUAL(1, detail.count());
+        TEST_ASSERT_TRUE(today.calendar.status == (calendar ? Status::Stale : Status::Fresh));
+        TEST_ASSERT_TRUE(today.weather.status == (calendar ? Status::Fresh : Status::Stale));
+    }
+}
+
+void test_refresh_failure_and_timeout() {
+    Fixture fixture;
+    Sync sync(fixture);
+    Navigation nav;
+    fetch(sync, nav, 0);
+    nav.press(Button::Power, 0, {});
+    fixture.hourly.replace(fixture.hourly.find("stale"), 5, "fresh");
+    fetch(sync, nav, 0);
+    fixture.accepted = {0, ""};
+    sync.poll(nav, 10, true);
+    TEST_ASSERT_TRUE(nav.view().refreshing && fixture.source == Source::Hourly);
+    sync.poll(nav, 11);
+    TEST_ASSERT_FALSE(nav.view().refreshing);
+    TEST_ASSERT_TRUE(sync.data.hourly.status == Status::Stale);
+    TEST_ASSERT_EQUAL(1, sync.data.hourly.count());
+    sync.poll(nav, 12, true);
+    TEST_ASSERT_EQUAL(1, fixture.posts);
+
+    fixture.accepted = {202, ""};
+    sync.poll(nav, 2200, true);
+    sync.poll(nav, 2201);
+    auto fresh = fixture.hourly;
+    fixture.hourly = R"({"status":"unavailable"})";
+    fetch(sync, nav, 3201);
+    TEST_ASSERT_TRUE(nav.view().refreshing);
+    TEST_ASSERT_EQUAL(1, sync.data.hourly.count());
+    fetch(sync, nav, 22201); // Deadline elapsed, dashboard due.
+    TEST_ASSERT_FALSE(nav.view().refreshing);
+    TEST_ASSERT_TRUE(sync.data.hourly.status == Status::Stale);
+    fixture.hourly = fresh;
+    fetch(sync, nav, 32201);
+    fetch(sync, nav, 32201);
+    TEST_ASSERT_TRUE(sync.data.hourly.status == Status::Fresh);
+    TEST_ASSERT_EQUAL(2, fixture.posts);
+}
+
+void test_refresh_targets_visible_screen_and_stops_on_sleep() {
+    Fixture fixture;
+    Sync sync(fixture);
+    Application app(&sync);
+    static uint8_t pixels[frameBytes];
+    app.update(0, {}, true);
+    app.update(1, Button::Power);
+    app.update(2, {}, true); // Weather is not visible yet.
+    TEST_ASSERT_EQUAL(0, fixture.posts);
+    TEST_ASSERT_TRUE(app.beginFrame(pixels, Theme::Swiss) && app.finishFrame());
+    app.update(3, {}, true);
+    TEST_ASSERT_TRUE(fixture.posting && fixture.source == Source::Hourly);
+    app.update(4, Button::Power);
+    TEST_ASSERT_FALSE(app.view().refreshing);
+    TEST_ASSERT_TRUE(app.beginFrame(pixels, Theme::Swiss) && app.finishFrame());
+    app.update(5, {}, true);
+    TEST_ASSERT_TRUE(fixture.posting && fixture.source == Source::Agenda);
+    app.update(600005, {}, true);
+    TEST_ASSERT_TRUE(app.view().asleep);
+    TEST_ASSERT_FALSE(sync.busy() || app.view().refreshing);
+    app.update(600006, Button::Power);
+    TEST_ASSERT_TRUE(fixture.source == Source::Dashboard && !fixture.posting);
+    TEST_ASSERT_EQUAL(2, fixture.posts);
+}
+
 int main() {
     UNITY_BEGIN();
+    RUN_TEST(test_refresh_discards_previous_pages);
+    RUN_TEST(test_refresh_cancels_dashboard_and_accepts_empty_agenda);
+    RUN_TEST(test_failed_post_marks_only_the_selected_provider_stale);
+    RUN_TEST(test_refresh_failure_and_timeout);
+    RUN_TEST(test_refresh_targets_visible_screen_and_stops_on_sleep);
     RUN_TEST(test_sleeping_resets);
     RUN_TEST(test_authoritative_agenda);
     RUN_TEST(test_forecast_expiry);

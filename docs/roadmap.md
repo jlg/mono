@@ -13,7 +13,8 @@ The M1–M5 results below predate the hardware change.
 **M3 complete.** [Swiss and Retro](design/simulator.png) render all five screens, including long titles and accented text.
 **M4 complete.** The [fixture server](development.md#run-the-fixture-server) serves synthetic data.
 **M5 complete.** The [connected simulator](development.md#connect-the-simulator) handles paginated data, outages and automatic recovery.
-**M6 implemented.** The [connected simulator](development.md#integration-check) passed with synthetic provider responses. [Live checks](development.md#opt-in-provider-checks) remain pending.
+**M6 complete.** The user confirmed that Google Calendar and Open-Meteo work with live data.
+The [connected simulator](development.md#integration-check) passed with synthetic provider responses.
 
 | Milestone | Done when |
 |---|---|
@@ -37,23 +38,15 @@ The M1–M5 results below predate the hardware change.
 
 ### Manual provider refresh
 
-**M6 follow-up · Planned.** Press `R` in the connected simulator or shake the awake Classic vigorously to request a refresh.
-Have `monod` fetch calendar and weather immediately, even when its caches are fresh. Keep routine polling and wake behaviour unchanged.
+**M6 follow-up · Implemented in the connected simulator.** Press `R` on Agenda for calendar or Weather for forecasts.
+The [selected provider](adrs/0011-screen-provider-refresh.md) refreshes even when its cache is fresh.
+The screen shows “Refreshing” immediately. Cached rows remain visible until a complete fresh snapshot arrives.
+The [integration check](development.md#integration-check) exercises both endpoints with synthetic responses.
 
-Keep the current view visible and mark its cached data stale immediately.
-Clear each stale marker only after the device receives and validates the corresponding successful refresh.
-An earlier cached response cannot clear the marker. Keep it after a failure, even if the other provider succeeds.
-
-For example, press `R` on Today with fresh caches. Simulate a calendar timeout and a successful weather update.
-Weather should become fresh while the cached appointment stays stale until calendar recovery.
-Test both themes, then [verify shake detection](spikes/xteink-x4-classic.md#motion-and-connectivity) on hardware.
-
-**Open protocol questions.** Use a dedicated authenticated endpoint or an HTTP request header?
-How should the device identify completion without waiting on provider calls in the HTTP handler?
+**Hardware pending.** Map a vigorous shake to the same action after [verifying the Classic sensor](spikes/xteink-x4-classic.md#motion-and-connectivity).
 
 ### Work that can continue before delivery
 
-- **M6 verification.** Confirm live forecasts and recurring appointments with an authorized test account. Keep live checks opt-in.
 - **M7 comes next.** Replace the fixed album sets and test [direct MPD playback](adrs/0006-direct-mpd.md) against an isolated queue.
   A server adapter for suggestions or artwork remains optional.
 - **M8** covers pairing and [settings recovery](adrs/0005-server-settings.md). Resolve server trust and clock initialization before live device pairing.
@@ -105,3 +98,4 @@ Record results under [spikes 11–14](spikes/README.md). Revisit memory and batt
 - [0008 · Device cache and snapshot consistency](adrs/0008-device-cache-consistency.md)
 - [0009 · X4 Classic target](adrs/0009-x4-classic.md)
 - [0010 · Independent provider refresh](adrs/0010-provider-refresh.md)
+- [0011 · Manual provider refresh by screen](adrs/0011-screen-provider-refresh.md)

@@ -19,6 +19,6 @@ Run [`tools/dev.sh`](docs/development.md#start-the-server-and-simulator) to star
 Use `tools/dev.sh --live` after Google setup to try both providers.
 
 Provider access is opt-in. Enable [Open-Meteo](docs/development.md#live-weather) and [Google Calendar](docs/development.md#live-google-calendar) independently.
-The simulator passed with synthetic provider responses. Live validation remains pending.
+Both providers work with live data. The simulator also passed [integration tests](docs/development.md#integration-check) with synthetic responses.
 
 [Product design](docs/design.md) · [Roadmap](docs/roadmap.md) · [Developer setup](docs/development.md)

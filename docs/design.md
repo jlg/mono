@@ -87,7 +87,14 @@ Each screen uses the Classic’s 480 × 800 layout and synthetic data. Physical 
 From Today, Power → Up → Up reaches Music. Three short Power presses also reach Music.
 Only user input resets inactivity timers. Background updates never extend them.
 
-**Settings are read-only on the handheld.** Sync after pairing, on cold startup and on manual refresh.
+### Manual refresh
+
+Refresh only the visible provider. Use `R` in the connected simulator. A vigorous shake is planned for the Classic.
+Agenda requests calendar updates. Weather requests forecasts. Ignore this action on Today, on music screens and during sleep.
+Show a static arrow and “Refreshing” immediately. Keep the current rows and scroll position whenever possible.
+On failure, mark usable cached data with the X-eyed face and “Stale”.
+
+**Settings are read-only on the handheld.** Sync after pairing, on cold startup and on explicit settings sync.
 Ordinary wake-ups and morning resets keep the cached settings.
 
 ## Assumptions

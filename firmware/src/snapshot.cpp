@@ -6,8 +6,9 @@
 namespace mono {
 bool Snapshot::append(Source source, const std::string& body) {
     Page page;
-    if (seen.size() >= 16 || !decodePage(source, body, page) || page.status == Status::Unavailable)
+    if (seen.size() >= 16 || !decodePage(source, body, page))
         return false;
+    if (page.status == Status::Unavailable) return seen.empty();
     if (!page.cursor.empty() && (!page.count() ||
         std::find(seen.begin(), seen.end(), page.cursor) != seen.end())) return false;
     if (!seen.empty() && (page.date != staged.date || page.status != staged.status ||

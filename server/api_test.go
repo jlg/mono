@@ -47,7 +47,7 @@ func setup(t *testing.T) (*server, *time.Time) {
 func request(t *testing.T, s *server, path, body string, status int) *httptest.ResponseRecorder {
 	t.Helper()
 	method := "GET"
-	if path == ackPath {
+	if path == ackPath || path == calendarRefreshPath || path == weatherRefreshPath {
 		method = "POST"
 	}
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
@@ -61,7 +61,7 @@ func request(t *testing.T, s *server, path, body string, status int) *httptest.R
 	if status >= 400 {
 		match(t, w.Body.String(), "error."+errorsByStatus[status])
 	}
-	if status == 204 && w.Body.Len() != 0 {
+	if (status == 204 || status == 202) && w.Body.Len() != 0 {
 		t.Fatal("unexpected response body")
 	}
 	return w
@@ -115,6 +115,9 @@ func TestInvalidRoutes(t *testing.T) {
 		{"GET", configPath + "/"},
 		{"POST", dashboardPath},
 		{"GET", ackPath},
+		{"GET", calendarRefreshPath},
+		{"POST", weatherRefreshPath + "?cursor=test"},
+		{"POST", calendarRefreshPath}, // Non-empty body.
 		{"POST", ackPath + "?extra=1"},
 		{"GET", configPath + "?cursor=abc"},
 		{"GET", agendaPath + "?cursor="},
@@ -286,6 +289,40 @@ func TestSnapshots(t *testing.T) {
 	request(t, s, agendaPath+"?cursor=x&cursor=y", "", 400)
 }
 
+func TestRefreshExpiresOnlySelectedSnapshots(t *testing.T) {
+	for _, tc := range []struct{ refresh, detail, other string }{
+		{calendarRefreshPath, agendaPath, hourlyPath},
+		{weatherRefreshPath, hourlyPath, agendaPath},
+	} {
+		t.Run(tc.refresh, func(t *testing.T) {
+			s, now := setup(t)
+			s.calendar.record(*now, forDay(*now, strings.Fields("A B C D E F G H I"), nil), nil)
+			continuation := func(path, status string) string {
+				t.Helper()
+				w := request(t, s, path, "", 200)
+				var p struct {
+					freshness
+					Cursor string `json:"nextCursor"`
+				}
+				if json.Unmarshal(w.Body.Bytes(), &p) != nil || p.Status != status || p.Cursor == "" {
+					t.Fatalf("expected a paginated %s response from %s", status, path)
+				}
+				return path + "?cursor=" + p.Cursor
+			}
+			first := continuation(tc.detail, "fresh")
+			other := continuation(tc.other, "fresh")
+			second := continuation(tc.detail, "fresh")
+			// Leave the refresh pending until both readers have retried.
+			s.calendar.fixture, s.weather.fixture = nil, nil
+			request(t, s, tc.refresh, "", 202)
+			request(t, s, first, "", 410)
+			request(t, s, second, "", 410)
+			request(t, s, other, "", 200)
+			request(t, s, continuation(tc.detail, "stale"), "", 200)
+		})
+	}
+}
+
 func TestHourly(t *testing.T) {
 	s, now := setup(t)
 	*now = time.Date(2026, 10, 25, 0, 55, 0, 0, now.Location())
@@ -340,4 +377,34 @@ func TestAckIntegerNotation(t *testing.T) {
 	s, _ := setup(t)
 	request(t, s, ackPath, `{"revision":2147483647}`, 409)
 	request(t, s, ackPath, `{"revision":7,"extra":{"future":1.5}}`, 204)
+}
+
+func TestRefreshRoutes(t *testing.T) {
+	s, now := setup(t)
+	first := s.dashboard(*now)
+	for _, path := range []string{calendarRefreshPath, weatherRefreshPath} {
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, httptest.NewRequest("POST", path, nil))
+		if w.Code != 401 {
+			t.Fatal("missing authentication")
+		}
+		r := httptest.NewRequest("POST", path+"?cursor=test", nil)
+		r.Header.Set("Authorization", s.auth)
+		w = httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		if w.Code != 400 || s.calendar.pending || s.weather.pending {
+			t.Fatal("invalid request triggered work")
+		}
+		*now = now.Add(time.Second)
+		request(t, s, path, "", 202)
+		d := s.dashboard(*now)
+		if path == calendarRefreshPath {
+			if !d.Calendar.Updated.Equal(*now) || !d.Weather.Updated.Equal(*first.Weather.Updated) {
+				t.Fatal("calendar fixture isolation")
+			}
+		} else if !d.Weather.Updated.Equal(*now) || !d.Calendar.Updated.Equal(*first.Calendar.Updated) {
+			t.Fatal("weather fixture isolation")
+		}
+		first = d
+	}
 }

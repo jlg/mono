@@ -162,6 +162,7 @@ void test_client_lifecycle() {
     TEST_ASSERT_FALSE(Client("test.pem", "bad\nheader").valid());
     Client client("test.pem", "synthetic");
     TEST_ASSERT_TRUE(client.valid());
+    TEST_ASSERT_FALSE(client.requestRefresh(Source::Dashboard));
     TEST_ASSERT_TRUE(client.start(Source::Dashboard));
     TEST_ASSERT_FALSE(client.start(Source::Agenda));
     client.cancel();
@@ -177,14 +178,27 @@ static void phase(const char* mode) {
     TEST_ASSERT_EQUAL_INT('\n', std::getchar());
 }
 
-static void fetch(Sync& sync, Navigation& nav, uint64_t now) {
-    sync.poll(nav, now);
+static void fetch(Sync& sync, Navigation& nav, uint64_t now, bool refresh = false) {
+    sync.poll(nav, now, refresh);
     const auto start = SDL_GetTicks64();
     while (sync.busy() && SDL_GetTicks64() - start < 6000) {
         SDL_Delay(2);
         sync.poll(nav, now);
     }
     TEST_ASSERT_FALSE(sync.busy());
+}
+
+static void waitForRefresh(Sync& sync, Navigation& nav, uint64_t& now) {
+    // Skip to the first read, then let Sync schedule retries in real time.
+    const auto firstRead = now + 1000;
+    const auto start = SDL_GetTicks64();
+    while (nav.view().refreshing) {
+        const auto elapsed = SDL_GetTicks64() - start;
+        TEST_ASSERT_TRUE_MESSAGE(elapsed < 20000, "Timed out waiting for provider refresh");
+        now = firstRead + elapsed;
+        sync.poll(nav, now);
+        SDL_Delay(2);
+    }
 }
 
 void test_fixture_session() {
@@ -201,8 +215,22 @@ void test_fixture_session() {
     nav.press(Button::Power, 100, {});
     fetch(sync, nav, 100);
     TEST_ASSERT_EQUAL_INT(24, sync.data.hourly.count());
-    nav.press(Button::Power, 200, {});
-    fetch(sync, nav, 200);
+    uint64_t now = 110;
+    fetch(sync, nav, now, true);
+    TEST_ASSERT_TRUE(nav.view().refreshing && sync.data.hourly.status == Status::Stale);
+    TEST_ASSERT_TRUE(sync.data.today.calendar.status == Status::Fresh);
+    TEST_ASSERT_EQUAL_INT(24, sync.data.hourly.count());
+    waitForRefresh(sync, nav, now);
+    TEST_ASSERT_TRUE(sync.data.hourly.status == Status::Fresh);
+    fetch(sync, nav, now); // Refresh the daily summary from the local cache.
+    nav.press(Button::Power, now, {});
+    fetch(sync, nav, now);
+    fetch(sync, nav, now, true);
+    TEST_ASSERT_TRUE(nav.view().refreshing && sync.data.agenda.status == Status::Stale);
+    TEST_ASSERT_TRUE(sync.data.today.weather.status == Status::Fresh);
+    waitForRefresh(sync, nav, now);
+    TEST_ASSERT_TRUE(sync.data.agenda.status == Status::Fresh);
+    fetch(sync, nav, now);
     TEST_ASSERT_EQUAL_INT(4, sync.data.agenda.count());
     for (auto theme : {Theme::Swiss, Theme::Retro}) {
         for (auto screen : {Screen::Today, Screen::Weather, Screen::Agenda}) {
@@ -215,25 +243,28 @@ void test_fixture_session() {
     }
 
     phase("offline");
-    fetch(sync, nav, 61000);
-    fetch(sync, nav, 61000);
+    now += 60000;
+    fetch(sync, nav, now);
+    fetch(sync, nav, now);
     TEST_ASSERT_TRUE(sync.data.today.calendar.status == Status::Stale);
     TEST_ASSERT_TRUE(sync.data.today.weather.status == Status::Stale);
     TEST_ASSERT_TRUE(sync.data.hourly.status == Status::Stale);
-    // The simulated 61 seconds can cross one forecast boundary.
+    // The simulated minute can cross one forecast boundary.
     TEST_ASSERT_INT_WITHIN(1, 24, sync.data.hourly.count());
     TEST_ASSERT_TRUE(sync.data.hourly.hours.front().time.instant + 3600 > sync.data.instant);
     TEST_ASSERT_TRUE(sync.data.agenda.status == Status::Stale);
     TEST_ASSERT_EQUAL_INT(4, sync.data.agenda.count());
     phase("partial");
-    fetch(sync, nav, 72000);
-    fetch(sync, nav, 72000);
+    now += 11000;
+    fetch(sync, nav, now);
+    fetch(sync, nav, now);
     TEST_ASSERT_TRUE(sync.data.today.calendar.status == Status::Stale);
     TEST_ASSERT_TRUE(sync.data.today.weather.status == Status::Fresh);
     TEST_ASSERT_EQUAL_INT(4, sync.data.agenda.count());
     phase("empty");
-    fetch(sync, nav, 83000);
-    fetch(sync, nav, 83000);
+    now += 11000;
+    fetch(sync, nav, now);
+    fetch(sync, nav, now);
     TEST_ASSERT_TRUE(sync.data.today.calendar.status == Status::Fresh);
     TEST_ASSERT_TRUE(sync.data.agenda.status == Status::Fresh);
     TEST_ASSERT_EQUAL_INT(0, sync.data.agenda.count());

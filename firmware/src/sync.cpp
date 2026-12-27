@@ -1,5 +1,6 @@
 #include "sync.h"
 
+#include <algorithm>
 #include <array>
 #include <tuple>
 
@@ -32,7 +33,9 @@ auto detailFields(const Cache& data, const View& view) {
             visible[i] = {e.start.time(), e.title, e.active(data.instant), 0, 0};
         }
     }
-    return std::make_tuple(page.status, page.date, pageCount(page.count()), view.offset, std::move(visible));
+    // The refresh indicator covers the status until the manual check finishes.
+    return std::make_tuple(view.refreshing ? Status::Stale : page.status, page.date,
+                           pageCount(page.count()), view.offset, std::move(visible));
 }
 }
 
@@ -42,68 +45,129 @@ void Sync::finish(uint64_t now, const Response& response) {
         data.update(response.status == 200 ? response.body : "", now);
         if (data.today.calendar.status != Status::Fresh && data.agenda.status == Status::Fresh) {
             data.agenda.fail();
-            agendaDue = 0;
+            agenda.due = 0;
         }
         if (data.today.weather.status != Status::Fresh && data.hourly.status == Status::Fresh) {
             data.hourly.fail();
-            hourlyDue = 0;
+            hourly.due = 0;
         }
         bool fresh = data.today.calendar.status == Status::Fresh && data.today.weather.status == Status::Fresh;
         dashboardDue = now + (fresh ? 60000 : 10000);
         return;
     }
 
-    bool agenda = source == Source::Agenda;
-    auto& cached = agenda ? data.agenda : data.hourly;
-    auto& due = agenda ? agendaDue : hourlyDue;
+    const bool calendar = source == Source::Agenda;
+    auto& cached = calendar ? data.agenda : data.hourly;
+    auto& detail = calendar ? agenda : hourly;
+    if (detail.requesting) {
+        detail.requesting = false;
+        cached.fail();
+        (calendar ? data.today.calendar : data.today.weather).fail();
+        if (response.status == 202 && response.body.empty()) {
+            detail.deadline = now + 20000;
+            detail.due = now + 1000;
+            detail.delay = 2000;
+        } else {
+            detail.due = now + 10000;
+        }
+        return;
+    }
     bool complete = false;
     if (response.status == 410 && !snapshot.cursor().empty() && !restarted) {
         snapshot = {};
         restarted = true;
         pending = client.start(source);
     } else if (response.status == 200 && snapshot.append(source, response.body)) {
+        // An accepted refresh can still be running. Do not fetch continuations of stale pages.
+        if (detail.active() && snapshot.status() != Status::Fresh) {
+            snapshot = {};
+            detail.due = now + detail.delay;
+            detail.delay = std::min<uint64_t>(4000, 2*detail.delay);
+            return;
+        }
         if (!snapshot.cursor().empty()) pending = client.start(source, snapshot.cursor());
-        else complete = true;
+        else complete = snapshot.status() != Status::Unavailable;
     }
     if (pending) return;
     if (complete) {
         auto next = snapshot.take();
-        if (agenda && !data.date.empty() && next.date != data.date) complete = false;
+        if (calendar && !data.date.empty() && next.date != data.date) complete = false;
         else {
             cached = std::move(next);
-            if (!agenda) data.expireHours();
+            if (!calendar) data.expireHours();
         }
     }
     if (!complete) cached.fail();
     snapshot = {};
-    due = now + (cached.status == Status::Fresh ? 60000 : 10000);
+    if (detail.active() && complete) dashboardDue = 0;
+    detail.deadline = 0;
+    detail.due = now + (cached.status == Status::Fresh ? 60000 : 10000);
+}
+
+void Sync::cancel() {
+    client.cancel();
+    pending = false;
+    snapshot = {};
+}
+
+void Sync::schedule(Navigation& nav, uint64_t now, bool refresh) {
+    const auto screen = nav.view().screen;
+    for (auto target : {Source::Agenda, Source::Hourly}) {
+        const bool calendar = target == Source::Agenda;
+        auto& detail = calendar ? agenda : hourly;
+        if (detail.deadline && now >= detail.deadline) {
+            if (pending && source == target) cancel();
+            detail.deadline = 0;
+            detail.due = now + 10000;
+        }
+        if (!refresh || screen != (calendar ? Screen::Agenda : Screen::Weather) ||
+            detail.active() || now < detail.debounce) continue;
+
+        // Discard any older read that could report this provider as fresh.
+        if (pending && (source == target || source == Source::Dashboard)) cancel();
+        detail.requesting = true;
+        detail.debounce = now + 2000;
+        nav.noteInput(now);
+    }
+}
+
+std::optional<Source> Sync::nextSource(Screen screen, uint64_t now) const {
+    if (agenda.requesting) return Source::Agenda;
+    if (hourly.requesting) return Source::Hourly;
+    if (now >= dashboardDue) return Source::Dashboard;
+    if (now >= agenda.due && (screen == Screen::Agenda || agenda.active())) return Source::Agenda;
+    if (now >= hourly.due && (screen == Screen::Weather || hourly.active())) return Source::Hourly;
+    return {};
 }
 
 void Sync::poll(Navigation& nav, uint64_t now, bool refresh) {
     const auto screen = nav.view().screen;
     if (nav.view().asleep) {
-        if (pending) {
-            client.cancel();
-            snapshot = {};
-            pending = false;
-        }
+        if (pending) cancel();
+        agenda = hourly = {};
+        nav.setRefreshing(false);
         // Navigation requests the sleeping reset frame. Leave other sleeping frames alone.
         if (screen == Screen::Today && data.clockChanged(now)) data.tick(now);
         asleep = true;
         return;
     }
-    if (refresh || asleep) dashboardDue = agendaDue = hourlyDue = 0;
+    if (asleep) dashboardDue = 0;
     asleep = false;
+    schedule(nav, now, refresh);
+    auto feedback = [&] {
+        nav.setRefreshing((screen == Screen::Agenda && agenda.active()) ||
+                          (screen == Screen::Weather && hourly.active()));
+    };
+    feedback();
     Response result;
     bool ready = false;
     if (pending) {
         ready = client.poll(result);
-    } else if (now >= dashboardDue || (screen == Screen::Agenda && now >= agendaDue) ||
-               (screen == Screen::Weather && now >= hourlyDue)) {
-        source = now >= dashboardDue ? Source::Dashboard :
-                 screen == Screen::Agenda ? Source::Agenda : Source::Hourly;
+    } else if (auto target = nextSource(screen, now)) {
+        source = *target;
+        const bool post = agenda.requesting || hourly.requesting;
         restarted = false;
-        pending = client.start(source);
+        pending = post ? client.requestRefresh(source) : client.start(source);
         ready = !pending;
     }
     if (!ready && !data.clockChanged(now)) return;
@@ -115,6 +179,7 @@ void Sync::poll(Navigation& nav, uint64_t now, bool refresh) {
         if (ready) {
             bool dashboard = source == Source::Dashboard;
             finish(now, result);
+            feedback();
             if (dashboard) elapsed = count - data.hourly.count();
         }
         nav.setRows(data.hourly.count(), data.agenda.count(), elapsed);

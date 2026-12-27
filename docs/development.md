@@ -85,6 +85,7 @@ This desktop option leaves device settings unchanged. [Compare all ten renders](
 | 4 | Shuffle album suggestions on Music or return from Now Playing. |
 | 1 on Now Playing | Pause or resume simulated playback. |
 | F1 / F2 / F3 | Advance ten minutes, one hour or to the next 06:00. |
+| R | Force a calendar refresh on Agenda or a forecast refresh on Weather in connected mode. |
 | P | Simulate long Power and exit. |
 | Escape or window close | Quit. |
 
@@ -341,7 +342,10 @@ Connected mode uses verified HTTPS on 127.0.0.1:8443 by default. Proxies and red
 For another loopback port, pass `-port 9443` to `monod` and `--port 9443` to the simulator.
 The certificate must cover that IP address. Keep the synthetic key in the environment.
 The connected `--once` check returns failure when the dashboard request fails.
-Press R for a data refresh. Sleep cancels pending requests. Wake refreshes data.
+On Agenda or Weather, press `R` to refresh only that provider. Sleep cancels pending requests. Wake performs ordinary reads.
+For example, add `-calendar stale` to the [fixture server](#run-the-fixture-server) command. Press Space twice to reach Agenda.
+Press `R`. Check that “Refreshing” appears immediately over the same list, then returns to “Stale” after 20 seconds.
+Weather should stay fresh. Repeat with `-weather stale` on the server and `--theme retro` on the simulator. Press `R` on Weather.
 Music remains simulated. Without `--connect`, all screens retain their standalone fixtures.
 
 ### Integration check
@@ -353,7 +357,9 @@ It builds the desktop tests and restores the simulator executable afterwards.
 
 The helper runs one session with fixtures and another with synthetic [provider responses](../server/testdata/).
 It also tests the OAuth callback over loopback with a simulated token exchange.
-Each client reads all 24 forecast hours, then survives server shutdown and two restarts.
+Each client reads all 24 forecast hours and forces each provider independently.
+Allow up to 20 seconds per refresh for retries while the provider finishes.
+The client then survives shutdown and two restarts.
 The provider session fails the second calendar page while weather stays fresh.
 Check stale data, partial recovery, a successful empty calendar, rejected credentials and missing trust.
 A stalled loopback listener tests navigation and sleep cancellation. No provider accounts or hardware are involved.

@@ -88,3 +88,89 @@ func TestMidnightRefresh(t *testing.T) {
 		}
 	})
 }
+
+func TestManualRefreshDuringScheduledAttempt(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, _ := setup(t)
+		s.now = time.Now
+		s.calendar.fixture = nil
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		release := make(chan struct{})
+		var calls atomic.Int32
+		go refresh(ctx, s, "calendar", &s.calendar, func(ctx context.Context, now time.Time) (agenda, error) {
+			calls.Add(1)
+			if calls.Load() == 1 || calls.Load() == 3 {
+				select {
+				case <-release:
+				case <-ctx.Done():
+					return agenda{}, ctx.Err()
+				}
+			}
+			if calls.Load() == 2 {
+				return agenda{}, errOffline
+			}
+			return fixtureCalendar(now)
+		})
+		synctest.Wait()
+		request(t, s, calendarRefreshPath, "", 202)
+		release <- struct{}{}
+		synctest.Wait()
+		if calls.Load() != 2 || s.dashboard(s.now()).Calendar.Status != "unavailable" {
+			t.Fatal("older startup fetch satisfied the request")
+		}
+		request(t, s, calendarRefreshPath, "", 202)
+		synctest.Wait()
+		request(t, s, calendarRefreshPath, "", 202)
+		release <- struct{}{}
+		synctest.Wait()
+		if calls.Load() != 3 || s.dashboard(s.now()).Calendar.Status != "fresh" {
+			t.Fatal("manual requests did not coalesce")
+		}
+	})
+}
+
+func TestManualRefreshFreshCache(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, _ := setup(t)
+		s.now = time.Now
+		s.weather.fixture = nil
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		var calls atomic.Int32
+		go refresh(ctx, s, "weather", &s.weather, func(ctx context.Context, now time.Time) (forecast, error) {
+			calls.Add(1)
+			if calls.Load() == 2 {
+				<-ctx.Done()
+				return forecast{}, ctx.Err()
+			}
+			return fixtureWeather(now)
+		})
+		synctest.Wait()
+		first := s.dashboard(s.now())
+		time.Sleep(time.Second)
+		request(t, s, weatherRefreshPath, "", 202)
+		d := s.dashboard(s.now())
+		if d.Weather.Status != "stale" || !d.Weather.Updated.Equal(*first.Weather.Updated) ||
+			d.Calendar.Status != "fresh" || !d.Calendar.Updated.Equal(*first.Calendar.Updated) {
+			t.Fatal("expected only weather stale at acceptance")
+		}
+		synctest.Wait()
+		if calls.Load() != 2 {
+			t.Fatal("manual refresh did not bypass TTL")
+		}
+		time.Sleep(15 * time.Second)
+		synctest.Wait()
+		s.mu.Lock()
+		failed := s.weather.failed
+		s.mu.Unlock()
+		if s.dashboard(s.now()).Weather.Status != "stale" || !failed {
+			t.Fatal("timeout discarded cached forecast")
+		}
+		time.Sleep(time.Minute)
+		synctest.Wait()
+		if calls.Load() != 3 || s.dashboard(s.now()).Weather.Status != "fresh" {
+			t.Fatal("automatic recovery")
+		}
+	})
+}

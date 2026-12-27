@@ -18,7 +18,10 @@ void Application::update(uint64_t now, std::optional<Button> button, bool manual
     nav.tick(now, untilMorning(previous) <= now - previous);
     previous = now;
     if (button) nav.press(*button, now, transfer.shown());
-    if (sync && !nav.poweredOff()) sync->poll(nav, now, manualRefresh);
+    if (sync && !nav.poweredOff()) {
+        const auto& visible = transfer.shown();
+        sync->poll(nav, now, manualRefresh && !visible.asleep && visible.screen == nav.view().screen);
+    }
 }
 
 bool Application::beginFrame(uint8_t* frame, Theme theme) {
